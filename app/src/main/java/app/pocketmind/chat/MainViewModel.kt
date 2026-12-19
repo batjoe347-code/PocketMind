@@ -37,7 +37,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Screen { Chat, Settings }
+enum class Screen { Chat, Settings, Builder }
 
 /** Media waiting to be sent with the next message. */
 data class Attachment(val label: String, val frames: List<Frame>, val note: String)
@@ -66,6 +66,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val thinkNext = mutableStateOf(false)
     val registryResults = mutableStateListOf<RegistryServer>()
     val registryBusy = mutableStateOf(false)
+
+    val downloader = app.downloader
+
+    /** Secret self-edit mode: the builder runs the same on-device brain on its own short conversation. */
+    val selfEdit = app.pocketmind.selfedit.SelfEditController(app.selfEdit, viewModelScope) { system, prompt ->
+        check(engine.isLoaded()) { "PocketMind's brain is still waking up." }
+        check(!generating.value) { "PocketMind is busy answering in the chat." }
+        generating.value = true
+        try {
+            engine.resetConversation(system, config(), emptyList())
+            val sb = StringBuilder()
+            engine.generate("user", prompt, maxTokens = 1536).collect { sb.append(it) }
+            ToolProtocol.stripThinking(sb.toString()).trim()
+        } finally {
+            kvNeedsReset = true
+            generating.value = false
+        }
+    }
 
     private var conversationId: String = app.conversations.newId()
     private var conversationTitle = "New chat"
@@ -107,7 +125,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val custom = settings.useCustomModel && settings.customModelPath != null
         return if (custom) "you are currently running a custom model file the user imported, with llama.cpp, shaped by the persona files below."
         else "your built-in brain is based on the open-weight Qwen3.5-2B model (Apache-2.0, Qwen team, Alibaba Cloud) with its vision projector, " +
-            "run with llama.cpp, and shaped by the persona files below. It has not been fine-tuned for PocketMind yet (planned)."
+            "run with llama.cpp, and shaped by the persona files below. It has had a first PocketMind fine-tune (LoRA round 1, persona); more training rounds are planned."
     }
 
     private fun systemPrompt() = app.persona.buildSystemPrompt(app.tools.toolBlock(), brainDescription())
@@ -294,7 +312,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val calls = ToolProtocol.parse(reply)
                     if (calls.isEmpty() || step == MAX_TOOL_STEPS || !generating.value) break
                     // router budget: at most LOOKUP_BUDGET lookups per question; extra lookups are refused, not run
-                    val results = calls.take(6).map { call ->
+                    val rawResults = calls.take(6).map { call ->
                         async {
                             val tool = app.tools.find(call.name)
                             val result = if (tool?.isLookup == true && lookups >= LOOKUP_BUDGET) {
@@ -306,6 +324,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             call to result
                         }
                     }.awaitAll()
+                    // Market sources send "CHART:{json}" lines: draw them in the chat, keep them out of the brain's context.
+                    val charts = mutableListOf<String>()
+                    val results = rawResults.map { (call, r) ->
+                        val (ch, rest) = r.lines().partition { it.startsWith("CHART:") }
+                        charts += ch.map { it.removePrefix("CHART:") }
+                        call to rest.joinToString("\n")
+                    }
                     results.forEach { (call, result) ->
                         messages += ChatMessage("tool", "${call.name} ${call.arguments}\n→ ${result.take(600)}", "", call.name)
                         if (call.name.startsWith("memory_")) refreshMemories()
@@ -315,6 +340,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val last = messages.lastIndex
                     messages[last] = messages[last].copy(raw = response)
                     for (i in last - results.size + 1 until last) messages[i] = messages[i].copy(role = "toolview")
+                    charts.distinct().take(2).forEach { json ->
+                        val title = runCatching { org.json.JSONObject(json).optString("title") }.getOrDefault("Chart")
+                        messages += ChatMessage("chart", title, json)
+                    }
                     role = "user"; prompt = response
                 }
                 if (policy.verify && settings.verifyAnswers && lookups > 0 && finalIdx >= 0 && generating.value) verify(finalIdx)
@@ -447,6 +476,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             app.memory.reindexAll(); n
         }.onSuccess { refreshMemories(); notice.value = "Imported $it memories" }
             .onFailure { notice.value = "Import failed (wrong password or not a PocketMind export)" }
+    }
+
+    // ---------------------------------------------------------------- files: folder index + safe downloads
+
+    val folderIndexer = app.pocketmind.files.FolderIndexer(app, app.rag)
+    val folders = mutableStateListOf<String>().apply { addAll(folderIndexer.folders()) }
+    val folderBusy = mutableStateOf<Int?>(null)
+
+    fun indexFolder(uri: Uri) = viewModelScope.launch {
+        folderBusy.value = 0
+        runCatching { folderIndexer.index(uri) { n -> folderBusy.value = n } }
+            .onSuccess { (done, skipped) -> notice.value = "Indexed $done files for docs_search ($skipped skipped: not text or over 2 MB)" }
+            .onFailure { notice.value = "Folder index failed: ${it.message}" }
+        folderBusy.value = null
+        folders.clear(); folders.addAll(folderIndexer.folders())
+    }
+
+    fun forgetFolder(uri: String) { folderIndexer.forget(uri); folders.clear(); folders.addAll(folderIndexer.folders()) }
+
+    fun scanUrl(url: String) = viewModelScope.launch {
+        runCatching { downloader.fetchAndScan(url) }.onFailure { notice.value = "Download failed: ${it.message}" }
+    }
+
+    fun saveDownload(uri: Uri) = viewModelScope.launch {
+        downloader.saveTo(uri).onSuccess { notice.value = "Saved" }.onFailure { notice.value = "Save failed: ${it.message}" }
     }
 
     // ---------------------------------------------------------------- connectors (MCP)

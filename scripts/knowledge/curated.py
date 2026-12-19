@@ -26,6 +26,12 @@ b("osv", "OSV", ["security","open source","packages","vulnerabilities"], "CC BY 
 b("mitre_attack", "MITRE ATT&CK", ["security","attacker","techniques","threat"], "MITRE ATT&CK terms of use")
 b("mitre_atlas", "MITRE ATLAS", ["security","ai","machine learning","attacks"], "Apache-2.0")
 b("weather", "Open-Meteo weather (geocode + forecast)", ["weather","forecast","temperature","rain","wind","climate"], "CC BY 4.0 (Open-Meteo)")
+b("stocks", "Stock quotes + price history", ["finance", "stocks", "markets", "money", "investing", "prices", "charts", "etf", "index"], "Yahoo Finance public data")  # v0.4 money + markets
+b("company_profile", "Company profiles", ["finance", "companies", "stocks", "business", "markets"], "SEC EDGAR public domain; Yahoo Finance public data")  # v0.4 money + markets
+b("sec_edgar", "SEC EDGAR filings + earnings", ["finance", "earnings", "filings", "sec", "companies", "stocks", "revenue", "accounting"], "Public domain (US government)")  # v0.4 money + markets
+b("market_news", "Market news", ["finance", "news", "stocks", "markets", "business", "economy"], "Publisher headlines via Yahoo Finance search")  # v0.4 money + markets
+b("crypto", "Crypto prices + charts", ["crypto", "cryptocurrency", "bitcoin", "ethereum", "finance", "prices", "charts", "markets"], "CoinGecko public API")  # v0.4 money + markets
+b("crypto_news", "Crypto news", ["crypto", "cryptocurrency", "news", "bitcoin", "blockchain"], "Publisher RSS feeds")  # v0.4 money + markets
 
 W = "https://{lang}.%s.org/w/rest.php/v1/search/page?q={q}&limit=5"
 for proj, nm, tp in [("wikivoyage","Wikivoyage",["travel","places","tourism"]),("wikiquote","Wikiquote",["quotes","people","literature"]),

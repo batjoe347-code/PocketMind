@@ -14,6 +14,8 @@ interface KnowledgeSource {
     /** Data license / terms, shown on the Sources screen. */
     val terms: String
     val enabledByDefault: Boolean get() = true
+    /** How long an answer may be reused. Live market sources use ~1 minute. */
+    val cacheTtlMs: Long get() = 30 * 60_000L
 
     /** Returns plain text (already trimmed for a small context window). Throws on failure. */
     suspend fun query(query: String, lang: String = "en", limit: Int = 5): String

@@ -24,7 +24,7 @@ data class CatalogEntry(
 
 data class SourceHealth(val id: String, val ok: Int, val fail: Int, val consecutiveFails: Int, val disabledUntil: Long)
 
-private data class Hit(val source: String, val title: String, val snippet: String, val url: String, val date: String, val sourceRank: Int)
+private data class Hit(val source: String, val title: String, val snippet: String, val url: String, val date: String, val sourceRank: Int, val chart: String? = null)
 
 /**
  * PocketMind Knowledge: ONE source the model calls through knowledge_search. Behind it, a bundled
@@ -110,8 +110,35 @@ class KnowledgeRouter(
             e to s
         }.sortedByDescending { it.second }
         val top = scored.take(max.coerceIn(3, 6)).map { it.first }.toMutableList()
+        // Money questions always reach the live market sources first (fetched per question, ~1 min cache).
+        val forced = forcedSources(query, topic).mapNotNull { id -> catalog.firstOrNull { it.id == id && usable(it.id) } }
+        if (forced.isNotEmpty()) {
+            top.removeAll(forced.toSet())
+            top.addAll(0, forced)
+            while (top.size > 6) top.removeAt(top.lastIndex)
+            return top
+        }
         if (top.none { it.id == "wikipedia" } && top.size < 6) catalog.firstOrNull { it.id == "wikipedia" && usable(it.id) }?.let { top += it }
         return top
+    }
+
+    private val cryptoRe = Regex("(?i)\\b(crypto|bitcoin|btc|ethereum|eth|solana|dogecoin|doge|xrp|cardano|litecoin|bnb|usdt|usdc|stablecoin|altcoin|defi|nft|blockchain)\\b")
+    private val stockRe = Regex("(?i)\\b(stock|stocks|share price|shares|ticker|nasdaq|nyse|s&p|dow jones|index fund|etf|market cap|quote|dividend|ipo|\\$[A-Z]{1,5})\\b|\\$[A-Z]{1,5}\\b")
+    private val filingRe = Regex("(?i)\\b(earnings|revenue|net income|eps|10-k|10-q|8-k|sec filing|filings|annual report|quarterly report|edgar)\\b")
+    private val profileRe = Regex("(?i)\\b(company profile|what does .+ do|ceo of|headquarters|sector|industry)\\b")
+
+    /** Live market sources a question must reach, in order (empty for non-money questions). */
+    private fun forcedSources(query: String, topic: String?): List<String> {
+        val t = (topic ?: "").lowercase()
+        val q = "$query ${topic ?: ""}"
+        val news = Regex("(?i)\\bnews|headlines?\\b").containsMatchIn(q)
+        return when {
+            cryptoRe.containsMatchIn(q) || t.contains("crypto") -> if (news) listOf("crypto_news", "crypto") else listOf("crypto", "crypto_news")
+            filingRe.containsMatchIn(q) -> listOf("sec_edgar", "stocks", "market_news")
+            stockRe.containsMatchIn(q) || t in setOf("stocks", "finance", "markets", "money", "investing") ->
+                if (news) listOf("market_news", "stocks") else if (profileRe.containsMatchIn(q)) listOf("company_profile", "stocks") else listOf("stocks", "company_profile", "market_news")
+            else -> emptyList()
+        }
     }
 
     /** knowledge_search: routed, parallel, merged, cited. */
@@ -148,6 +175,8 @@ class KnowledgeRouter(
             }
         }
         buildString {
+            // CHART lines go first so they survive truncation; the chat strips them and draws them.
+            results.mapNotNull { it.chart }.distinct().take(2).forEach { appendLine(it) }
             appendLine("PocketMind Knowledge — searched: ${chosen.joinToString { it.name }}")
             merged.forEachIndexed { i, h ->
                 appendLine("[${i + 1}] ${h.title}" + (if (h.snippet.isNotBlank()) " — ${h.snippet}" else ""))
@@ -165,9 +194,11 @@ class KnowledgeRouter(
     private suspend fun fetch(e: CatalogEntry, query: String, lang: String, rank: Int): List<Hit> {
         if (e.kind == "builtin") {
             val src = registry.byId(e.id) ?: return emptyList()
-            val text = registry.cachedQuery(src, query, lang, 4)
+            val full = registry.cachedQuery(src, query, lang, 4)
+            val chart = full.lineSequence().firstOrNull { it.startsWith("CHART:") }
+            val text = full.lineSequence().filterNot { it.startsWith("CHART:") }.joinToString("\n")
             val firstUrl = Regex("https?://\\S+").find(text)?.value ?: ""
-            return listOf(Hit(e.name, text.lines().firstOrNull()?.take(160) ?: e.name, text.take(1200), firstUrl, "", rank))
+            return listOf(Hit(e.name, text.lines().firstOrNull()?.take(160) ?: e.name, text.take(1200), firstUrl, "", rank, chart))
         }
         val url = fill(e.url, query, lang)
         val body = registry.http.get(url, ttlMs = 6 * Http.HOUR, minIntervalMs = (60_000L / e.ratePerMin.coerceAtLeast(1)).coerceAtMost(4_000L))

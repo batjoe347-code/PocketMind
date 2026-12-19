@@ -36,6 +36,8 @@ class PocketMindApp : Application() {
     lateinit var tools: ToolRunner; private set
     lateinit var conversations: ConversationStore; private set
     lateinit var settings: Settings; private set
+    lateinit var downloader: app.pocketmind.files.SafeDownloader; private set
+    lateinit var selfEdit: app.pocketmind.selfedit.SelfEditStore; private set
     val log = DevLog()
 
     override fun onCreate() {
@@ -52,7 +54,10 @@ class PocketMindApp : Application() {
         packs = OfflinePacks(this)
         router = KnowledgeRouter(this, knowledge, packs, embed)
         connectors = ConnectorManager(runCatching { secure.prefs("connectors") }.getOrElse { getSharedPreferences("connectors_plain", Context.MODE_PRIVATE) })
-        tools = ToolRunner(memory, persona, router, connectors)
+        downloader = app.pocketmind.files.SafeDownloader(this)
+        // GitHub token for self-edit mode: Keystore-encrypted prefs only (never a plain fallback).
+        selfEdit = app.pocketmind.selfedit.SelfEditStore(runCatching { secure.prefs("github") }.getOrNull(), getSharedPreferences("selfedit", Context.MODE_PRIVATE))
+        tools = ToolRunner(memory, persona, router, connectors, downloader)
         conversations = ConversationStore(this)
         settings = Settings(this)
     }

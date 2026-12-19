@@ -32,10 +32,11 @@ class Http(private val context: Context) {
         accept: String = "application/json",
         ttlMs: Long = 6 * HOUR,
         minIntervalMs: Long = 0,
-    ): String = request(url, accept, null, ttlMs, minIntervalMs)
+        userAgent: String = USER_AGENT,
+    ): String = request(url, accept, null, ttlMs, minIntervalMs, userAgent)
 
     suspend fun postJson(url: String, body: String, ttlMs: Long = HOUR): String =
-        request(url, "application/json", body, ttlMs, 0)
+        request(url, "application/json", body, ttlMs, 0, USER_AGENT)
 
     /** Downloads a large file to app storage (kept until older than ttlMs). */
     suspend fun dataset(url: String, name: String, ttlMs: Long): File = withContext(Dispatchers.IO) {
@@ -57,7 +58,7 @@ class Http(private val context: Context) {
 
     fun datasetFile(name: String) = File(dataDir, name)
 
-    private suspend fun request(url: String, accept: String, body: String?, ttlMs: Long, minIntervalMs: Long): String =
+    private suspend fun request(url: String, accept: String, body: String?, ttlMs: Long, minIntervalMs: Long, userAgent: String): String =
         withContext(Dispatchers.IO) {
             val key = sha1((body ?: "") + url)
             val cached = File(cacheDir, key)
@@ -71,7 +72,7 @@ class Http(private val context: Context) {
             mutex.withLock {
                 val wait = (lastCall[host] ?: 0L) + minIntervalMs - System.currentTimeMillis()
                 if (wait > 0) delay(wait)
-                val c = open(url, accept)
+                val c = open(url, accept, userAgent)
                 try {
                     if (body != null) {
                         c.requestMethod = "POST"; c.doOutput = true
@@ -90,10 +91,10 @@ class Http(private val context: Context) {
             }
         }
 
-    private fun open(url: String, accept: String) = (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun open(url: String, accept: String, userAgent: String = USER_AGENT) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
         readTimeout = 30_000
-        setRequestProperty("User-Agent", USER_AGENT)
+        setRequestProperty("User-Agent", userAgent)
         setRequestProperty("Accept", accept)
     }
 
@@ -103,7 +104,11 @@ class Http(private val context: Context) {
         const val HOUR = 3_600_000L
         const val DAY = 24 * HOUR
         // Wikimedia, Nominatim, Crossref and OpenAlex ask for an identifying User-Agent.
-        const val USER_AGENT = "PocketMind/0.2 (on-device assistant; +https://github.com/batjoe347-code/PocketMind)"
+        const val USER_AGENT = "PocketMind/0.4 (on-device assistant; +https://github.com/batjoe347-code/PocketMind)"
+        /** SEC EDGAR requires a declared app name + contact address in the User-Agent. */
+        const val SEC_USER_AGENT = "PocketMind/0.4 pocketmind-app@users.noreply.github.com"
+        /** Yahoo's public chart/search endpoints reject unknown agents. */
+        const val BROWSER_USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 PocketMind/0.4"
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
         private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
     }

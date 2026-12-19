@@ -1,0 +1,38 @@
+name: Kotlin compile check
+
+# Fast check (no models, no native build) for work branches and pull requests, including
+# PocketMind's own self-edit draft PRs. The full APK build runs on main (android.yml).
+on:
+  push:
+    branches-ignore: [main]
+    paths-ignore: ['training/**', '**.md']
+  pull_request:
+    paths-ignore: ['training/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: kotlin-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android SDK pieces
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKM="$(ls -d "$SDK"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "sdk.dir=$SDK" > local.properties
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile Kotlin
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon compileDebugKotlin

@@ -34,6 +34,12 @@ PocketMind's own code is MIT licensed (see LICENSE). It builds on and talks to t
 | OSV.dev | CC BY 4.0 (varies by upstream database) |
 | MITRE ATT&CK | © The MITRE Corporation, used under the ATT&CK Terms of Use |
 | MITRE ATLAS (mitre-atlas/atlas-data) | Apache 2.0, © The MITRE Corporation |
+| Yahoo Finance public chart/search endpoints (quotes, history, headlines) | Yahoo terms; personal, non-commercial use; data may be delayed |
+| SEC EDGAR (company tickers, submissions, XBRL company facts) | public domain (US government); declared User-Agent, ≤10 requests/s |
+| CoinGecko public API (crypto prices, charts) | data by CoinGecko; attribution required |
+| CoinDesk and Cointelegraph RSS feeds (crypto headlines) | headlines link to the publishers |
+| CIRCL hashlookup (file hash lookups for the download scan) | free public service by CIRCL (Luxembourg) |
+| Team Cymru Malware Hash Registry (via DNS TXT, queried through Google Public DNS over HTTPS) | free for non-commercial use |
 
 ### PocketMind Knowledge catalog
 `app/src/main/assets/knowledge/catalog.json` lists further keyless public APIs queried through `knowledge_search` (e.g. Europe PMC, PubMed E-utilities, openFDA, ClinicalTrials.gov, GBIF, iNaturalist, PubChem, UniProt, DOAJ, Semantic Scholar, DataCite, Zenodo, Open Food Facts, TheMealDB, Gutendex, Google Books, Library of Congress, Internet Archive, MusicBrainz, iTunes Search, TVmaze, The Met, Art Institute of Chicago, Cleveland Museum of Art, V&A, Openverse, NASA Images, Spaceflight News, USGS, Free Dictionary API, Datamuse, GitHub, Stack Exchange, Hacker News, npm, crates.io, endoflife.date, US Federal Register, CourtListener, data.gov / data.gov.uk / open.canada.ca / data.gov.au, World Bank, DBnomics, Frankfurter, CoinGecko, US Treasury Fiscal Data, TheSportsDB, Jolpica F1, NHTSA vPIC, Nager.Date, Open-Meteo). Each entry records its licence/terms; results are shown with the source name and link. Reference-only entries (seeded from github.com/public-apis/public-apis, MIT) are pointers and are not queried.

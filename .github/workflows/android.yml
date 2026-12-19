@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: v0.3.1
+  VERSION: v0.4.0
   # PocketMind's built-in brain, bundled into the APK (never committed), all verified by size + SHA-256:
   #  - PocketMind LoRA r1 on Qwen3.5-2B, Q4_K_M (Apache-2.0 base), trained in Colab (training/PocketMind_LoRA_Colab.ipynb), hosted on Google Drive
   #  - Qwen3.5-2B vision projector, Q8_0 (Apache-2.0)          https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF
@@ -122,20 +122,18 @@ jobs:
         run: |
           APK="dist/PocketMind-$VERSION-debug.apk"
           cat > notes.md <<'EOF'
-          PocketMind v0.3.1: first trained brain (pre-release).
+          PocketMind v0.4.0 (pre-release): self-edit mode, money + crypto, safe downloads. Not phone-tested.
 
-          - Brain: PocketMind LoRA r1, fine-tuned from Qwen3.5-2B on PocketMind's persona (71 examples, 2 epochs, loss 2.516). Not phone-tested.
+          Real in this build:
+          - Secret self-edit mode: a three-finger touch on the chat opens a hidden builder chat. Sign in with your own GitHub account (Device Flow with your own OAuth App client ID, or a fine-grained token); the token is stored only in Keystore-encrypted storage. PocketMind's on-device brain reads repo files, proposes a small change and shows it; you approve it into a new branch + draft PR, approve again to merge, then the app checks the CI build and offers the new APK.
+          - Money: live stock / ETF / index quotes and price history, company profiles, SEC EDGAR filings and reported earnings, market news. Money questions always reach these live sources (reused for about a minute). Free quotes can be ~15 min delayed. SEC endpoints were not reachable from the build machine, so they are unverified.
+          - Crypto: prices, market cap, volume and charts (CoinGecko) plus crypto news (CoinDesk, Cointelegraph). Information only: no trading, wallets or transactions.
+          - Price charts drawn right in the chat.
+          - Safe web downloads: ask in chat or use Settings → Files. The file is downloaded privately, checked against malware hash lists (CIRCL hashlookup, Team Cymru), its real type, risky or double extensions, the EICAR test string and ZIP contents, and saved only where you choose.
+          - Folder index: pick a folder in Settings → Files and PocketMind searches its text files.
+          - Brain: PocketMind LoRA r1 (from v0.3.1), unchanged.
 
-          Carried over from v0.3.0:
-
-          - New built-in brain: Qwen3.5-2B (Apache-2.0) with vision: photos, camera shots, sampled video frames and PDF pages. Still no downloads, no credits, no API keys.
-          - Faster, steadier engine: q8_0 KV cache + flash attention, n-gram speculative decoding, saved persona state, thinking mode with a budget and loop breaker.
-          - Grammar-constrained tool calls in Qwen3.5's native format; a tool loop with a 3-lookup budget, parallel cached lookups and a self-check pass on sourced answers.
-          - PocketMind Knowledge: one knowledge_search tool over a bundled catalog of public databases (see the README for what is verified).
-          - Local RAG (SQLite FTS5 + sqlite-vec + bge-small) over memory, past chats and imported documents; memory encrypted on the phone, password-encrypted export.
-          - Connectors: search the official MCP Registry and connect remote MCP servers (token sign-in; OAuth is next).
-          - Minimal UI: just Chat; everything else in Settings (Developer info has the technical readouts).
-          - Persona files v7 (Part A always loaded, Part B on demand).
+          Still stubs (planned): voice (Whisper base q5_1 + Piper voices via sherpa-onnx, hands-free), MCP OAuth 2.1 sign-in, offline ZIM search, live CameraX mode, creative suite and on-device image generator (split packs).
 
           Install: download the APK below on an arm64 Android 8.0+ phone and open it. First launch unpacks the brain once (needs ~2.2 GB free). Debug-signed build.
           Licences: Qwen3.5-2B (Apache-2.0, Qwen team / Alibaba Cloud), bge-small-en-v1.5 (MIT, BAAI), llama.cpp (MIT), SQLite (public domain), sqlite-vec (MIT/Apache-2.0). See THIRD_PARTY_NOTICES.md.
@@ -143,8 +141,8 @@ jobs:
           sed -i 's/^          //' notes.md
           if gh release view "$VERSION" > /dev/null 2>&1; then
             gh release upload "$VERSION" "$APK" --clobber
-            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (trained brain r1)"
+            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (self-edit, money, safe downloads)"
           else
             gh release create "$VERSION" "$APK" --prerelease --target "$GITHUB_SHA" \
-              --title "PocketMind $VERSION (trained brain r1)" --notes-file notes.md
+              --title "PocketMind $VERSION (self-edit, money, safe downloads)" --notes-file notes.md
           fi

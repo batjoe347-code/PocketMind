@@ -39,6 +39,10 @@ import app.pocketmind.llm.EngineState
 import app.pocketmind.models.BrainSetup
 import app.pocketmind.models.RuntimeTuning
 import app.pocketmind.rag.PmDb
+import app.pocketmind.files.Verdict
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,12 +62,12 @@ fun PocketMindRoot(vm: MainViewModel) {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (screen == Screen.Settings) "Settings" else "PocketMind", fontWeight = FontWeight.SemiBold)
+                        Text(when (screen) { Screen.Settings -> "Settings"; Screen.Builder -> "Builder"; else -> "PocketMind" }, fontWeight = FontWeight.SemiBold)
                         if (screen == Screen.Chat) { Spacer(Modifier.width(8.dp)); StatusDot(engineState) }
                     }
                 },
                 navigationIcon = {
-                    if (screen == Screen.Settings) IconButton(onClick = { vm.screen.value = Screen.Chat }) { Icon(Icons.Default.ArrowBack, "Back") }
+                    if (screen != Screen.Chat) IconButton(onClick = { vm.screen.value = Screen.Chat }) { Icon(Icons.Default.ArrowBack, "Back") }
                 },
                 actions = {
                     if (screen == Screen.Chat) {
@@ -77,11 +81,44 @@ fun PocketMindRoot(vm: MainViewModel) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (screen) {
-                Screen.Chat -> ChatScreen(vm, engineState)
+                // Secret self-edit mode: a three-finger touch anywhere on the chat opens the builder.
+                Screen.Chat -> Box(Modifier.fillMaxSize().threeFingerTouch { vm.screen.value = Screen.Builder }) { ChatScreen(vm, engineState) }
                 Screen.Settings -> SettingsScreen(vm)
+                Screen.Builder -> BuilderScreen(vm)
             }
         }
     }
+    DownloadDialog(vm)
+}
+
+/** Fires once when three or more fingers touch at the same time (observes without consuming). */
+private fun Modifier.threeFingerTouch(onTrigger: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        var fired = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (!fired && event.changes.count { it.pressed } >= 3) { fired = true; onTrigger() }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
+/** The safety-scan report for a web download; nothing is saved unless the user picks a place. */
+@Composable
+private fun DownloadDialog(vm: MainViewModel) {
+    val report by vm.downloader.pending.collectAsState()
+    val r = report ?: return
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(r.mime.ifBlank { "application/octet-stream" })) { uri ->
+        if (uri != null) vm.saveDownload(uri)
+    }
+    AlertDialog(
+        onDismissRequest = { },
+        title = { Text(when (r.verdict) { Verdict.Blocked -> "⛔ Unsafe file"; Verdict.Caution -> "⚠ Check before saving"; Verdict.Clean -> "✓ No known threats" }) },
+        text = { Text(r.summary() + "\nHash lists only know files already reported, so a clean result isn't a guarantee.", Modifier.verticalScroll(rememberScrollState()), fontSize = 13.sp) },
+        confirmButton = {
+            TextButton(onClick = { saver.launch(r.fileName) }) { Text(if (r.verdict == Verdict.Blocked) "Save anyway" else "Save…") }
+        },
+        dismissButton = { TextButton(onClick = { vm.downloader.discard() }) { Text("Discard") } }
+    )
 }
 
 /** A subtle status dot: green ready, amber busy, red error. Details live in Settings → Developer info. */
@@ -175,6 +212,7 @@ fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
 
 @Composable
 private fun MessageBubble(m: ChatMessage) {
+    if (m.role == "chart") { ChartCard(m.raw); return }
     val isUser = m.role == "user"
     val isTool = m.role == "tool" || m.role == "toolview"
     var showThought by remember { mutableStateOf(false) }
@@ -240,6 +278,8 @@ private enum class Section(val title: String, val subtitle: String) {
     Brain("Brain", "Threads, context, thinking, custom model"),
     Memory("Memory", "What PocketMind remembers, documents, encrypted export"),
     Connectors("Connectors", "Add MCP connectors to other services"),
+    Files("Files", "Download a file safely, index a folder for search"),
+    Voice("Voice", "Speech in and out (coming in a voice pack)"),
     Device("Device", "This phone and how PocketMind is tuned for it"),
     Developer("Developer info", "Working memory, speed, model, cache, sources, logs"),
     About("About", "Licences and privacy"),
@@ -260,6 +300,8 @@ fun SettingsScreen(vm: MainViewModel) {
         Section.Brain -> BrainSettings(vm)
         Section.Memory -> MemorySettings(vm)
         Section.Connectors -> ConnectorSettings(vm)
+        Section.Files -> FileSettings(vm)
+        Section.Voice -> VoiceSettings()
         Section.Device -> DeviceSettings(vm)
         Section.Developer -> DeveloperInfo(vm)
         Section.About -> AboutSettings()

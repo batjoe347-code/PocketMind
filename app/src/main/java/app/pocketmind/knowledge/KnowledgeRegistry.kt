@@ -32,6 +32,12 @@ class KnowledgeRegistry(context: Context) {
         MitreAttackSource(http),
         MitreAtlasSource(http),
         WeatherSource(http),
+        StockQuoteSource(http),
+        CompanyProfileSource(http),
+        SecEdgarSource(http),
+        MarketNewsSource(http),
+        CryptoSource(http),
+        CryptoNewsSource(http),
     )
 
     private val _enabled = MutableStateFlow(all.filter { isEnabled(it) }.map { it.id }.toSet())
@@ -55,7 +61,7 @@ class KnowledgeRegistry(context: Context) {
 
     suspend fun cachedQuery(src: KnowledgeSource, query: String, lang: String, limit: Int): String = coroutineScope {
         val key = "${src.id}|$lang|$limit|${query.trim().lowercase()}"
-        synchronized(memo) { memo[key]?.takeIf { System.currentTimeMillis() - it.first < 30 * 60_000L }?.let { return@coroutineScope it.second } }
+        synchronized(memo) { memo[key]?.takeIf { System.currentTimeMillis() - it.first < src.cacheTtlMs }?.let { return@coroutineScope it.second } }
         val job = synchronized(inflight) {
             inflight.getOrPut(key) { async { src.query(query, lang, limit) } }
         }

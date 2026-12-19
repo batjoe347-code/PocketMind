@@ -194,6 +194,107 @@
    "verified": true
   },
   {
+   "id": "stocks",
+   "name": "Stock quotes + price history",
+   "kind": "builtin",
+   "topics": [
+    "finance",
+    "stocks",
+    "markets",
+    "money",
+    "investing",
+    "prices",
+    "charts",
+    "etf",
+    "index"
+   ],
+   "license": "Yahoo Finance public data",
+   "verified": false,
+   "description": "Live stock, ETF and index quotes and price history with a chart."
+  },
+  {
+   "id": "company_profile",
+   "name": "Company profiles",
+   "kind": "builtin",
+   "topics": [
+    "finance",
+    "companies",
+    "stocks",
+    "business",
+    "markets"
+   ],
+   "license": "SEC EDGAR public domain; Yahoo Finance public data",
+   "verified": false,
+   "description": "Listed company profile: sector, industry, exchange, SEC registrant record."
+  },
+  {
+   "id": "sec_edgar",
+   "name": "SEC EDGAR filings + earnings",
+   "kind": "builtin",
+   "topics": [
+    "finance",
+    "earnings",
+    "filings",
+    "sec",
+    "companies",
+    "stocks",
+    "revenue",
+    "accounting"
+   ],
+   "license": "Public domain (US government)",
+   "verified": false,
+   "description": "US company filings (10-K, 10-Q, 8-K) and reported revenue, net income, EPS."
+  },
+  {
+   "id": "market_news",
+   "name": "Market news",
+   "kind": "builtin",
+   "topics": [
+    "finance",
+    "news",
+    "stocks",
+    "markets",
+    "business",
+    "economy"
+   ],
+   "license": "Publisher headlines via Yahoo Finance search",
+   "verified": false,
+   "description": "Latest finance headlines for a company or market topic."
+  },
+  {
+   "id": "crypto",
+   "name": "Crypto prices + charts",
+   "kind": "builtin",
+   "topics": [
+    "crypto",
+    "cryptocurrency",
+    "bitcoin",
+    "ethereum",
+    "finance",
+    "prices",
+    "charts",
+    "markets"
+   ],
+   "license": "CoinGecko public API",
+   "verified": false,
+   "description": "Live crypto prices, market cap, volume and a price chart (information only)."
+  },
+  {
+   "id": "crypto_news",
+   "name": "Crypto news",
+   "kind": "builtin",
+   "topics": [
+    "crypto",
+    "cryptocurrency",
+    "news",
+    "bitcoin",
+    "blockchain"
+   ],
+   "license": "Publisher RSS feeds",
+   "verified": false,
+   "description": "Latest crypto headlines from CoinDesk and Cointelegraph."
+  },
+  {
    "id": "wikivoyage",
    "name": "Wikivoyage",
    "kind": "template",

@@ -48,6 +48,27 @@ When the phone is hot or the battery is under 20% (not charging), PocketMind use
 - **UI**: just Chat (with a subtle status dot). Settings holds Brain, Memory, Connectors, Device, **Developer info** (working memory %, exact token counts on tap/long-press, tokens/s, threads, model files, KV cache, speculation, catalog health, log) and About.
 - **Persona v7**: only Part A of CORE, SOUL and PERSONALITY (Runtime Card) and the MEMORY boot set are in the system prompt; Part B sections are read with `persona_section` and indexed for `memory_search`.
 
+## v0.4.0 status
+
+| Item | Status |
+|---|---|
+| Secret self-edit mode: three-finger touch opens a hidden builder chat | done |
+| In-app GitHub sign-in (Device Flow with your own OAuth App client ID, or your own fine-grained token); token in Keystore-encrypted prefs only | done |
+| On-device brain reads repo files, proposes search/replace edits, shows them; approve → new branch + draft PR; second approve → merge; check CI; offer the new APK | done (a 2B brain writes simple code; keep requests small and name the file) |
+| Money: live stock/ETF/index quotes + price history (Yahoo Finance public endpoints), company profiles, SEC EDGAR filings + XBRL earnings, market news | done; free quotes can be ~15 min delayed. SEC endpoints could not be reached from the build sandbox, so they are unverified |
+| Crypto prices, market data and charts (CoinGecko public API) + crypto news (CoinDesk, Cointelegraph RSS) | done (information only; no trading, wallets or transactions) |
+| Money questions always reach the live market sources; answers reused for about 1 minute | done |
+| Price charts drawn in the chat | done |
+| Web file download with a safety scan before saving (CIRCL hashlookup + Team Cymru malware hash registry, magic-byte type check, risky extensions, double extensions, EICAR, ZIP contents), user chooses Save or Discard | done (`download_file` tool + Settings → Files). abuse.ch exports now need a key, so they are not used |
+| Personal folder index (SAF folder picker → docs_search) | done |
+| Voice: Whisper base q5_1 STT + Piper voices via sherpa-onnx, hands-free | **stub** (Settings → Voice explains; ships later as a voice pack) |
+| MCP OAuth 2.1 sign-in | **stub** (token sign-in only) |
+| Offline ZIM search | **stub** (import/list only) |
+| Live CameraX mode | **stub** (single snapshot) |
+| Creative suite (SFX/music, 3D, sprites) and on-device image generator (stable-diffusion.cpp) | **not started** (planned as split packs) |
+
+Nothing in v0.4.0 has been tested on a phone yet.
+
 ## v0.3.0 status
 
 | Item | Status |
