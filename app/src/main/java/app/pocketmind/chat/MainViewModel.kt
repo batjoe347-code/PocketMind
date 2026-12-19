@@ -25,6 +25,8 @@ import app.pocketmind.models.RuntimeTuning
 import app.pocketmind.models.Tuning
 import app.pocketmind.rag.RagStore
 import app.pocketmind.security.SecureStore
+import app.pocketmind.selfedit.SelfEditController
+import app.pocketmind.files.FolderIndexer
 import app.pocketmind.tools.ToolProtocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,7 +72,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val downloader = app.downloader
 
     /** Secret self-edit mode: the builder runs the same on-device brain on its own short conversation. */
-    val selfEdit = app.pocketmind.selfedit.SelfEditController(app.selfEdit, viewModelScope) { system, prompt ->
+    val selfEdit = SelfEditController(app.selfEdit, viewModelScope) { system, prompt ->
         check(engine.isLoaded()) { "PocketMind's brain is still waking up." }
         check(!generating.value) { "PocketMind is busy answering in the chat." }
         generating.value = true
@@ -480,7 +482,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---------------------------------------------------------------- files: folder index + safe downloads
 
-    val folderIndexer = app.pocketmind.files.FolderIndexer(app, app.rag)
+    val folderIndexer = FolderIndexer(app, app.rag)
     val folders = mutableStateListOf<String>().apply { addAll(folderIndexer.folders()) }
     val folderBusy = mutableStateOf<Int?>(null)
 
