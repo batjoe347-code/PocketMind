@@ -14,13 +14,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: v0.3.0
+  VERSION: v0.3.1
   # PocketMind's built-in brain, bundled into the APK (never committed), all verified by size + SHA-256:
-  #  - Qwen3.5-2B Q4_K_M text weights (Apache-2.0)            https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+  #  - PocketMind LoRA r1 on Qwen3.5-2B, Q4_K_M (Apache-2.0 base), trained in Colab (training/PocketMind_LoRA_Colab.ipynb), hosted on Google Drive
   #  - Qwen3.5-2B vision projector, Q8_0 (Apache-2.0)          https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF
   #  - bge-small-en-v1.5 Q8_0 embedder for local RAG (MIT)     https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf
   MODELS: |
-    https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf app/src/main/assets/model/pocketmind.gguf 1280835840 aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+    https://drive.usercontent.google.com/download?id=13046pzU8eCTS65aj_Dt_ztcleAgvFx4J&export=download&confirm=t app/src/main/assets/model/pocketmind.gguf 1322976192 69c77c4e52425f094abcf681f44af5e9f1f75ce4e1810ce1b1db0466bd0c9f23
     https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B.mmproj-Q8_0.gguf app/src/main/assets/model/pocketmind-vision.gguf 364664384 526dbf85f350baf3a5107b1f14e629e94571c7cbab4277476fbdaaa8c4a31a64
     https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/bge-small-en-v1.5-q8_0.gguf app/src/main/assets/model/embedder.gguf 36806944 ec38e8da142596baa913124ae50550de284b6916bf59577ef2f0cb9660c2f514
 
@@ -122,7 +122,11 @@ jobs:
         run: |
           APK="dist/PocketMind-$VERSION-debug.apk"
           cat > notes.md <<'EOF'
-          PocketMind v0.3.0: brain overhaul (pre-release).
+          PocketMind v0.3.1: first trained brain (pre-release).
+
+          - Brain: PocketMind LoRA r1, fine-tuned from Qwen3.5-2B on PocketMind's persona (71 examples, 2 epochs, loss 2.516). Not phone-tested.
+
+          Carried over from v0.3.0:
 
           - New built-in brain: Qwen3.5-2B (Apache-2.0) with vision: photos, camera shots, sampled video frames and PDF pages. Still no downloads, no credits, no API keys.
           - Faster, steadier engine: q8_0 KV cache + flash attention, n-gram speculative decoding, saved persona state, thinking mode with a budget and loop breaker.
@@ -139,8 +143,8 @@ jobs:
           sed -i 's/^          //' notes.md
           if gh release view "$VERSION" > /dev/null 2>&1; then
             gh release upload "$VERSION" "$APK" --clobber
-            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (brain overhaul)"
+            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (trained brain r1)"
           else
             gh release create "$VERSION" "$APK" --prerelease --target "$GITHUB_SHA" \
-              --title "PocketMind $VERSION (brain overhaul)" --notes-file notes.md
+              --title "PocketMind $VERSION (trained brain r1)" --notes-file notes.md
           fi
