@@ -9,3 +9,9 @@
 5. Ship it: host the file publicly (< 2 GB per file), replace the first line of `MODELS:` in `.github/workflows/android.yml` (URL, size, SHA-256), push. CI bundles it into the APK.
 
 The notebook has not been run by the maintainers' assistant; check each cell's output.
+
+## Mega Textbook notebook
+
+`PocketMind_Mega_Textbook_Colab.ipynb` builds a ~8k-row "mega textbook" (open coding, finance, function-calling, maths, chat and Cosmopedia textbook data, each licence listed in the notebook) plus ~1.4k PocketMind rows generated from `/persona` and the real tools in `Tools.kt`, cleans and dedupes it, saves it to `MyDrive/PocketMind/mega_textbook.jsonl`, trains LoRA with checkpoints on Drive (auto-resume, 80-minute time box) and exports `MyDrive/PocketMind/pocketmind-mega-q4_k_m.gguf`.
+
+Open in Colab: https://colab.research.google.com/github/batjoe347-code/PocketMind/blob/main/training/PocketMind_Mega_Textbook_Colab.ipynb
