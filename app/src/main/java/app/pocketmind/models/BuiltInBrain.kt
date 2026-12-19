@@ -29,7 +29,7 @@ class LowStorageException(val neededBytes: Long, val freeBytes: Long) :
 data class BrainFiles(val model: File, val mmproj: File?, val embedder: File?)
 
 /**
- * PocketMind ships its brain inside the APK (assets/model/*.gguf, stored uncompressed):
+ * PocketMind ships its brain inside the APK (assets/model/ (*.gguf files), stored uncompressed):
  * the Qwen3.5-2B text weights, its vision projector (mmproj) and the bge-small embedder.
  * llama.cpp needs real file paths, so on first launch each asset is copied once to private
  * internal storage (filesDir/brain) and verified by size. Later launches skip the copy.
