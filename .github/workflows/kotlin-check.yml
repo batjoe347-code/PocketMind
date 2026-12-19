@@ -32,6 +32,8 @@ jobs:
           "$SDKM" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0" > /dev/null
           echo "sdk.dir=$SDK" > local.properties
       - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch sherpa-onnx AAR (SHA-256 checked)
+        run: bash scripts/voice/fetch_voice.sh
       - name: Compile Kotlin
         run: |
           chmod +x gradlew

@@ -16,6 +16,13 @@ PocketMind's own code is MIT licensed (see LICENSE). It builds on and talks to t
 - **bge-small-en-v1.5**, GGUF Q8_0 (`bge-small-en-v1.5-q8_0.gguf`, 36,806,944 bytes, from https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf; original https://huggingface.co/BAAI/bge-small-en-v1.5), BAAI, **MIT License**. Used only for local search embeddings.
 - Optional (Settings → Brain, off by default): users may import their own `.gguf` file, which keeps its own licence.
 
+## Voice (v0.4)
+| Component | Licence |
+|---|---|
+| sherpa-onnx 2.0.4 Android AAR (k2-fsa) | Apache-2.0 |
+| ONNX Runtime (inside the sherpa-onnx AAR) | MIT, © Microsoft |
+| Whisper base, multilingual, int8 ONNX export by sherpa-onnx (OpenAI weights) | MIT |
+
 ## Model Context Protocol
 - Connectors are found through the official MCP Registry (https://registry.modelcontextprotocol.io). Each connected server is a third-party service under its own terms; PocketMind only sends it the tool calls the brain makes.
 

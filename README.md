@@ -61,7 +61,8 @@ When the phone is hot or the battery is under 20% (not charging), PocketMind use
 | Price charts drawn in the chat | done |
 | Web file download with a safety scan before saving (CIRCL hashlookup + Team Cymru malware hash registry, magic-byte type check, risky extensions, double extensions, EICAR, ZIP contents), user chooses Save or Discard | done (`download_file` tool + Settings → Files). abuse.ch exports now need a key, so they are not used |
 | Personal folder index (SAF folder picker → docs_search) | done |
-| Voice: Whisper base q5_1 STT + Piper voices via sherpa-onnx, hands-free | **stub** (Settings → Voice explains; ships later as a voice pack) |
+| Voice input: Whisper base (int8 ONNX, multilingual) via sherpa-onnx, mic button in the chat | done (bundled, ~160 MB; sherpa-onnx's Whisper build is int8 ONNX rather than whisper.cpp's q5_1) |
+| Spoken replies (Piper voices via sherpa-onnx) + hands-free mode | **stub**: Piper voices need a phonemizer and espeak-ng is GPL; waits for a licence-clean lexicon setup |
 | MCP OAuth 2.1 sign-in | **stub** (token sign-in only) |
 | Offline ZIM search | **stub** (import/list only) |
 | Live CameraX mode | **stub** (single snapshot) |

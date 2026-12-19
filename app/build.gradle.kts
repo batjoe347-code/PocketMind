@@ -79,7 +79,7 @@ android {
     // The built-in brain (assets/model/*.gguf, ~1.7 GB) must stay uncompressed in the APK:
     // smaller install, and AssetManager.openFd() can report its exact size for verification.
     androidResources {
-        noCompress += "gguf"
+        noCompress += listOf("gguf", "onnx")
     }
 
     packaging {
@@ -109,5 +109,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    // sherpa-onnx (Apache-2.0) for on-device speech-to-text. The AAR is fetched + SHA-256 checked by CI
+    // (scripts/voice/fetch_voice.sh), never committed.
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

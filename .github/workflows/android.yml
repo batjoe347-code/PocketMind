@@ -70,6 +70,17 @@ jobs:
             echo "$sha  $path" | sha256sum -c -
           done
 
+      - name: Cache voice parts
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/libs
+            app/src/main/assets/voice
+          key: pocketmind-voice-${{ hashFiles('scripts/voice/fetch_voice.sh') }}
+
+      - name: Fetch + verify voice parts (sherpa-onnx AAR, Whisper base int8)
+        run: bash scripts/voice/fetch_voice.sh --models
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -101,7 +112,7 @@ jobs:
           echo "APK_SIZE=$size" >> "$GITHUB_ENV"
           # GitHub release assets must be < 2 GiB
           test "$size" -lt 2147483648
-          unzip -lv "$APK" | grep -E "assets/model/|lib/arm64-v8a/lib(pocketmind|mtmd|llama).so"
+          unzip -lv "$APK" | grep -E "assets/model/|assets/voice/|lib/arm64-v8a/lib(pocketmind|mtmd|llama|sherpa-onnx-jni|onnxruntime).so"
           # the models must be Stored (not deflated) so they can be opened with openFd
           for f in pocketmind.gguf pocketmind-vision.gguf embedder.gguf; do
             unzip -lv "$APK" | grep "assets/model/$f" | grep -q " Stored "
@@ -131,12 +142,13 @@ jobs:
           - Price charts drawn right in the chat.
           - Safe web downloads: ask in chat or use Settings → Files. The file is downloaded privately, checked against malware hash lists (CIRCL hashlookup, Team Cymru), its real type, risky or double extensions, the EICAR test string and ZIP contents, and saved only where you choose.
           - Folder index: pick a folder in Settings → Files and PocketMind searches its text files.
+          - Voice input: tap the mic next to the message box. Whisper base (int8, multilingual) runs on the phone via sherpa-onnx; audio never leaves the phone.
           - Brain: PocketMind LoRA r1 (from v0.3.1), unchanged.
 
-          Still stubs (planned): voice (Whisper base q5_1 + Piper voices via sherpa-onnx, hands-free), MCP OAuth 2.1 sign-in, offline ZIM search, live CameraX mode, creative suite and on-device image generator (split packs).
+          Still stubs (planned): spoken replies with Piper voices + hands-free mode (Piper voices need a phonemizer; the usual one, espeak-ng, is GPL, so this waits for a licence-clean setup), MCP OAuth 2.1 sign-in, offline ZIM search, live CameraX mode, creative suite and on-device image generator (split packs).
 
           Install: download the APK below on an arm64 Android 8.0+ phone and open it. First launch unpacks the brain once (needs ~2.2 GB free). Debug-signed build.
-          Licences: Qwen3.5-2B (Apache-2.0, Qwen team / Alibaba Cloud), bge-small-en-v1.5 (MIT, BAAI), llama.cpp (MIT), SQLite (public domain), sqlite-vec (MIT/Apache-2.0). See THIRD_PARTY_NOTICES.md.
+          Licences: Qwen3.5-2B (Apache-2.0, Qwen team / Alibaba Cloud), bge-small-en-v1.5 (MIT, BAAI), llama.cpp (MIT), Whisper base (MIT, OpenAI), sherpa-onnx (Apache-2.0), ONNX Runtime (MIT), SQLite (public domain), sqlite-vec (MIT/Apache-2.0). See THIRD_PARTY_NOTICES.md.
           EOF
           sed -i 's/^          //' notes.md
           if gh release view "$VERSION" > /dev/null 2>&1; then

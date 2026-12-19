@@ -11,3 +11,7 @@ dist/
 *.gguf
 # Built-in brain: fetched by CI at build time, never committed (GitHub 100 MB file limit)
 app/src/main/assets/model/pocketmind.gguf
+
+# fetched by scripts/voice/fetch_voice.sh
+app/libs/*.aar
+app/src/main/assets/voice/

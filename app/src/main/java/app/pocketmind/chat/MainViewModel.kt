@@ -27,6 +27,8 @@ import app.pocketmind.rag.RagStore
 import app.pocketmind.security.SecureStore
 import app.pocketmind.selfedit.SelfEditController
 import app.pocketmind.files.FolderIndexer
+import app.pocketmind.voice.MicRecorder
+import app.pocketmind.voice.WhisperStt
 import app.pocketmind.tools.ToolProtocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -504,6 +506,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveDownload(uri: Uri) = viewModelScope.launch {
         downloader.saveTo(uri).onSuccess { notice.value = "Saved" }.onFailure { notice.value = "Save failed: ${it.message}" }
     }
+
+    // ---------------------------------------------------------------- voice in (Whisper base via sherpa-onnx, on the phone)
+
+    val stt = WhisperStt(app)
+    private val mic = MicRecorder()
+    val listening = mutableStateOf(false)
+    val transcribing = mutableStateOf(false)
+    /** Transcribed speech waiting to be dropped into the message box. */
+    val voiceText = mutableStateOf<String?>(null)
+
+    fun startListening() {
+        if (listening.value || transcribing.value) return
+        if (!stt.bundled()) { notice.value = "Speech recognition isn't bundled in this build."; return }
+        listening.value = true
+        viewModelScope.launch {
+            val pcm = runCatching { mic.record { listening.value } }.getOrElse {
+                listening.value = false; notice.value = "Microphone error: ${it.message}"; return@launch
+            }
+            listening.value = false
+            if (pcm.size < 8_000) return@launch      // under half a second
+            transcribing.value = true
+            stt.transcribe(pcm).onSuccess { t -> if (t.isNotBlank()) voiceText.value = t else notice.value = "Didn't catch that." }
+                .onFailure { notice.value = "Speech recognition failed: ${it.message}"; log.add("stt: ${it.message}") }
+            transcribing.value = false
+        }
+    }
+
+    fun stopListening() { listening.value = false }
 
     // ---------------------------------------------------------------- connectors (MCP)
 

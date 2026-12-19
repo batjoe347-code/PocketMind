@@ -146,6 +146,11 @@ fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> vm.attachVideo(u) } }
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> vm.attachPdf(u) } }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { it?.let { b -> vm.attachCamera(b) } }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) vm.startListening() else vm.notice.value = "PocketMind needs microphone access for voice input."
+    }
+    val voiceText by vm.voiceText
+    LaunchedEffect(voiceText) { voiceText?.let { input = (input + " " + it).trim(); vm.voiceText.value = null } }
     LaunchedEffect(vm.messages.size, vm.messages.lastOrNull()?.text?.length) {
         if (vm.messages.isNotEmpty()) listState.scrollToItem(vm.messages.size - 1)
     }
@@ -199,7 +204,12 @@ fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
                 }
             }
             OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f),
-                placeholder = { Text(if (vm.thinkNext.value) "Message (thinking on)" else "Message") }, maxLines = 5)
+                placeholder = { Text(when { vm.listening.value -> "Listening… tap ■ to stop"; vm.transcribing.value -> "Transcribing on the phone…"; vm.thinkNext.value -> "Message (thinking on)"; else -> "Message" }) }, maxLines = 5)
+            if (vm.stt.bundled()) {
+                IconButton(onClick = {
+                    if (vm.listening.value) vm.stopListening() else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                }, enabled = !vm.transcribing.value) { Text(if (vm.listening.value) "■" else "🎤", fontSize = 20.sp) }
+            }
             Spacer(Modifier.width(8.dp))
             if (generating) {
                 FilledIconButton(onClick = { vm.stop() }) { Icon(Icons.Default.Close, "Stop") }
@@ -279,7 +289,7 @@ private enum class Section(val title: String, val subtitle: String) {
     Memory("Memory", "What PocketMind remembers, documents, encrypted export"),
     Connectors("Connectors", "Add MCP connectors to other services"),
     Files("Files", "Download a file safely, index a folder for search"),
-    Voice("Voice", "Speech in and out (coming in a voice pack)"),
+    Voice("Voice", "Speech-to-text on the phone; spoken replies coming"),
     Device("Device", "This phone and how PocketMind is tuned for it"),
     Developer("Developer info", "Working memory, speed, model, cache, sources, logs"),
     About("About", "Licences and privacy"),
@@ -301,7 +311,7 @@ fun SettingsScreen(vm: MainViewModel) {
         Section.Memory -> MemorySettings(vm)
         Section.Connectors -> ConnectorSettings(vm)
         Section.Files -> FileSettings(vm)
-        Section.Voice -> VoiceSettings()
+        Section.Voice -> VoiceSettings(vm.stt.bundled())
         Section.Device -> DeviceSettings(vm)
         Section.Developer -> DeveloperInfo(vm)
         Section.About -> AboutSettings()

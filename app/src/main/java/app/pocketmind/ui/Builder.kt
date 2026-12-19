@@ -197,18 +197,21 @@ fun FileSettings(vm: MainViewModel) {
     }
 }
 
-/** Settings → Voice: honest status until the voice pack ships. */
+/** Settings → Voice: what is real (speech-to-text) and what is still coming (spoken replies, hands-free). */
 @Composable
-fun VoiceSettings() {
+fun VoiceSettings(sttBundled: Boolean) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Voice is not in this build yet.", fontWeight = FontWeight.Medium)
-        Text("Planned voice pack, all on the phone with permissive licences: speech-to-text with Whisper base (q5_1), spoken replies with Piper voices run by sherpa-onnx " +
-            "(Apache-2.0; not the GPL Piper engine), Silero voice detection and a hands-free mode. It will ship as a split pack on the releases page, joined offline.",
-            style = MaterialTheme.typography.bodySmall)
+        Text(if (sttBundled) "Voice input: on" else "Voice input: not in this build", fontWeight = FontWeight.Medium)
+        Text("Tap 🎤 next to the message box, speak, tap ■. Whisper base (int8, multilingual) runs on this phone with sherpa-onnx (Apache-2.0); " +
+            "the audio never leaves the phone and nothing is downloaded.", style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
+        Text("Spoken replies + hands-free: coming", fontWeight = FontWeight.Medium)
+        Text("Planned: Piper voices run by sherpa-onnx, never the GPL Piper engine. Piper voices need an English phonemizer; the usual one (espeak-ng) is GPL, " +
+            "so this waits for a licence-clean lexicon setup. Hands-free (voice detection + spoken replies) comes with it.", style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Hands-free mode", fontWeight = FontWeight.Medium)
-                Text("Needs the voice pack", style = MaterialTheme.typography.bodySmall)
+                Text("Needs spoken replies", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = false, onCheckedChange = {}, enabled = false)
         }
