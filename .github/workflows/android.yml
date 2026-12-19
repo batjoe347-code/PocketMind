@@ -1,0 +1,60 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK, CMake and platform
+        run: sdkmanager --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/PocketMind-v0.1.0-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketMind-debug-apk
+          path: dist/PocketMind-v0.1.0-debug.apk
+
+      - name: Publish GitHub Release v0.1.0
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          target_commitish: ${{ github.sha }}
+          name: PocketMind v0.1.0 (Phase 1)
+          prerelease: true
+          files: dist/PocketMind-v0.1.0-debug.apk
+          body: |
+            Phase 1 debug build: on-device chat (llama.cpp), device auto-detection, model download/import,
+            persona files, local memory, JSON tool calling and public knowledge sources.
+            Install: download PocketMind-v0.1.0-debug.apk on an arm64 Android 8.0+ phone and open it.
