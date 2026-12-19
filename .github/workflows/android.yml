@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['training/**', 'scripts/**', '**.md', '.github/workflows/validate-knowledge.yml']
   workflow_dispatch:
 
 permissions:
@@ -13,19 +14,22 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: v0.2.0
-  # PocketMind's built-in brain: Qwen2.5-1.5B-Instruct Q4_K_M (Apache-2.0). Bundled into the APK, never committed.
-  MODEL_URL: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
-  MODEL_BYTES: "1117320736"
-  MODEL_SHA256: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
-  MODEL_PATH: app/src/main/assets/model/pocketmind.gguf
+  VERSION: v0.3.0
+  # PocketMind's built-in brain, bundled into the APK (never committed), all verified by size + SHA-256:
+  #  - Qwen3.5-2B Q4_K_M text weights (Apache-2.0)            https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+  #  - Qwen3.5-2B vision projector, Q8_0 (Apache-2.0)          https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF
+  #  - bge-small-en-v1.5 Q8_0 embedder for local RAG (MIT)     https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf
+  MODELS: |
+    https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf app/src/main/assets/model/pocketmind.gguf 1280835840 aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+    https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B.mmproj-Q8_0.gguf app/src/main/assets/model/pocketmind-vision.gguf 364664384 526dbf85f350baf3a5107b1f14e629e94571c7cbab4277476fbdaaa8c4a31a64
+    https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/bge-small-en-v1.5-q8_0.gguf app/src/main/assets/model/embedder.gguf 36806944 ec38e8da142596baa913124ae50550de284b6916bf59577ef2f0cb9660c2f514
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - name: Free disk space (the 1.1 GB model is copied several times during packaging)
+      - name: Free disk space (the 1.7 GB of models are copied several times during packaging)
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
           df -h /
@@ -34,30 +38,37 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Model cache key (from the URL)
+      - name: Model cache key (from the model list)
         id: modelkey
-        run: echo "key=pocketmind-gguf-$(printf '%s' "$MODEL_URL" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: echo "key=pocketmind-models-$(printf '%s' "$MODELS" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache built-in model
+      - name: Cache built-in models
         id: modelcache
         uses: actions/cache@v4
         with:
-          path: ${{ env.MODEL_PATH }}
+          path: app/src/main/assets/model
           key: ${{ steps.modelkey.outputs.key }}
 
-      - name: Download built-in model
+      - name: Download built-in models
         if: steps.modelcache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$(dirname "$MODEL_PATH")"
-          curl -fL --retry 5 --retry-delay 10 --retry-all-errors -o "$MODEL_PATH" "$MODEL_URL"
+          mkdir -p app/src/main/assets/model
+          rm -f app/src/main/assets/model/*
+          echo "$MODELS" | while read -r url path size sha; do
+            [ -z "$url" ] && continue
+            echo "downloading $url"
+            curl -fL --retry 5 --retry-delay 10 --retry-all-errors -o "$path" "$url"
+          done
 
-      - name: Verify built-in model
+      - name: Verify built-in models
         run: |
-          size=$(stat -c %s "$MODEL_PATH")
-          echo "model size: $size bytes"
-          test "$size" = "$MODEL_BYTES"
-          test "$(head -c 4 "$MODEL_PATH")" = "GGUF"
-          echo "$MODEL_SHA256  $MODEL_PATH" | sha256sum -c -
+          echo "$MODELS" | while read -r url path size sha; do
+            [ -z "$url" ] && continue
+            got=$(stat -c %s "$path"); echo "$path: $got bytes"
+            test "$got" = "$size"
+            test "$(head -c 4 "$path")" = "GGUF"
+            echo "$sha  $path" | sha256sum -c -
+          done
 
       - uses: actions/setup-java@v4
         with:
@@ -90,9 +101,11 @@ jobs:
           echo "APK_SIZE=$size" >> "$GITHUB_ENV"
           # GitHub release assets must be < 2 GiB
           test "$size" -lt 2147483648
-          unzip -lv "$APK" | grep -E "assets/model/pocketmind.gguf|lib/arm64-v8a/libpocketmind.so"
-          # the model must be Stored (not deflated) so it can be opened with openFd
-          unzip -lv "$APK" | grep "assets/model/pocketmind.gguf" | grep -q " Stored "
+          unzip -lv "$APK" | grep -E "assets/model/|lib/arm64-v8a/lib(pocketmind|mtmd|llama).so"
+          # the models must be Stored (not deflated) so they can be opened with openFd
+          for f in pocketmind.gguf pocketmind-vision.gguf embedder.gguf; do
+            unzip -lv "$APK" | grep "assets/model/$f" | grep -q " Stored "
+          done
           rm -rf app/build/intermediates app/.cxx
 
       - uses: actions/upload-artifact@v4
@@ -109,21 +122,25 @@ jobs:
         run: |
           APK="dist/PocketMind-$VERSION-debug.apk"
           cat > notes.md <<'EOF'
-          PocketMind v0.2.0: the brain is built in.
+          PocketMind v0.3.0: brain overhaul (pre-release).
 
-          - No model downloads. PocketMind's brain ships inside the APK and runs entirely on the phone.
-          - First launch unpacks the brain once ("Setting up PocketMind's brain…"); needs ~2.5 GB free storage for that step.
-          - Device detection now tunes threads, context size and batch size for the built-in brain.
-          - Persona, memory (BM25), tools, knowledge sources and the Sources screen are unchanged.
-          - Built-in brain based on Qwen2.5-1.5B-Instruct (Q4_K_M GGUF), Apache License 2.0, Qwen team / Alibaba Cloud. See THIRD_PARTY_NOTICES.md.
+          - New built-in brain: Qwen3.5-2B (Apache-2.0) with vision: photos, camera shots, sampled video frames and PDF pages. Still no downloads, no credits, no API keys.
+          - Faster, steadier engine: q8_0 KV cache + flash attention, n-gram speculative decoding, saved persona state, thinking mode with a budget and loop breaker.
+          - Grammar-constrained tool calls in Qwen3.5's native format; a tool loop with a 3-lookup budget, parallel cached lookups and a self-check pass on sourced answers.
+          - PocketMind Knowledge: one knowledge_search tool over a bundled catalog of public databases (see the README for what is verified).
+          - Local RAG (SQLite FTS5 + sqlite-vec + bge-small) over memory, past chats and imported documents; memory encrypted on the phone, password-encrypted export.
+          - Connectors: search the official MCP Registry and connect remote MCP servers (token sign-in; OAuth is next).
+          - Minimal UI: just Chat; everything else in Settings (Developer info has the technical readouts).
+          - Persona files v7 (Part A always loaded, Part B on demand).
 
-          Install: download the APK below on an arm64 Android 8.0+ phone and open it. Debug-signed build.
+          Install: download the APK below on an arm64 Android 8.0+ phone and open it. First launch unpacks the brain once (needs ~2.2 GB free). Debug-signed build.
+          Licences: Qwen3.5-2B (Apache-2.0, Qwen team / Alibaba Cloud), bge-small-en-v1.5 (MIT, BAAI), llama.cpp (MIT), SQLite (public domain), sqlite-vec (MIT/Apache-2.0). See THIRD_PARTY_NOTICES.md.
           EOF
           sed -i 's/^          //' notes.md
           if gh release view "$VERSION" > /dev/null 2>&1; then
             gh release upload "$VERSION" "$APK" --clobber
-            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (built-in brain)"
+            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (brain overhaul)"
           else
             gh release create "$VERSION" "$APK" --prerelease --target "$GITHUB_SHA" \
-              --title "PocketMind $VERSION (built-in brain)" --notes-file notes.md
+              --title "PocketMind $VERSION (brain overhaul)" --notes-file notes.md
           fi

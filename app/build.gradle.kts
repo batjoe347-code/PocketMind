@@ -13,8 +13,8 @@ android {
         applicationId = "app.pocketmind"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -29,6 +29,9 @@ android {
                     "-DLLAMA_BUILD_TESTS=OFF",
                     "-DLLAMA_BUILD_EXAMPLES=OFF",
                     "-DLLAMA_BUILD_TOOLS=OFF",
+                    "-DLLAMA_BUILD_MTMD=ON",
+                    "-DMTMD_VIDEO=OFF",
+                    "-DLLAMA_SUBPROCESS=OFF",
                     "-DLLAMA_OPENSSL=OFF",
                     "-DGGML_NATIVE=OFF",
                     "-DGGML_BACKEND_DL=ON",
@@ -73,7 +76,7 @@ android {
         compose = true
     }
 
-    // The built-in brain (assets/model/pocketmind.gguf, ~1.1 GB) must stay uncompressed in the APK:
+    // The built-in brain (assets/model/*.gguf, ~1.7 GB) must stay uncompressed in the APK:
     // smaller install, and AssetManager.openFd() can report its exact size for verification.
     androidResources {
         noCompress += "gguf"
@@ -105,5 +108,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

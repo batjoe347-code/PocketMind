@@ -1,0 +1,50 @@
+{
+ "wikivoyage": {
+  "ok": true,
+  "detail": "Water"
+ },
+ "themealdb": {
+  "ok": true,
+  "detail": "Thai Green Curry"
+ },
+ "internet_archive": {
+  "ok": true,
+  "detail": "Panchakarma"
+ },
+ "nobel": {
+  "ok": true,
+  "detail": "Ir\u00e8ne Joliot-Curie"
+ },
+ "usgs_quakes": {
+  "ok": true,
+  "detail": "M 4.2 - 220 km E of Levuka, Fiji"
+ },
+ "github_repos": {
+  "ok": true,
+  "detail": "songgao/water"
+ },
+ "stackoverflow": {
+  "ok": false,
+  "detail": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "hackernews": {
+  "ok": true,
+  "detail": "Draw an iceberg and see how it would float in water"
+ },
+ "federal_register": {
+  "ok": true,
+  "detail": "Basin Regulations; Water Code"
+ },
+ "datagov": {
+  "ok": false,
+  "detail": "HTTPError: HTTP Error 404: Not Found"
+ },
+ "dbnomics": {
+  "ok": true,
+  "detail": "Trade flow data at the exporter-importer-product level, 1992"
+ },
+ "frankfurter": {
+  "ok": true,
+  "detail": "USD"
+ }
+}

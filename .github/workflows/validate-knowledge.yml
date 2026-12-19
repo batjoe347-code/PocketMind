@@ -1,0 +1,30 @@
+name: Validate knowledge catalog
+
+# Re-checks PocketMind Knowledge catalog entries with live requests. Run by hand (or weekly) and
+# commit the updated catalog if you like the result.
+on:
+  workflow_dispatch:
+    inputs:
+      write:
+        description: "Update verified flags in the catalog artifact"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "17 6 * * 1"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate
+        run: python3 scripts/knowledge/validate_catalog.py ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-catalog-validated
+          path: |
+            app/src/main/assets/knowledge/catalog.json
+            app/src/main/assets/knowledge/validation-report.json

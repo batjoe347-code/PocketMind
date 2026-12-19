@@ -1,98 +1,102 @@
 package app.pocketmind.tools
 
-import app.pocketmind.knowledge.KnowledgeRegistry
-import app.pocketmind.memory.MemoryStore
+import app.pocketmind.knowledge.KnowledgeRouter
+import app.pocketmind.mcp.ConnectorManager
+import app.pocketmind.memory.MemoryManager
 import app.pocketmind.persona.PersonaLoader
 import org.json.JSONObject
 
 /** A tool the model can call. */
 interface Tool {
     val name: String
-    /** One-line signature + purpose, shown to the model. */
-    val spec: String
+    val description: String
+    val params: List<ToolParam>
+    /** Counts against the per-question lookup budget (CORE §13: default 3). */
+    val isLookup: Boolean get() = false
     suspend fun run(args: JSONObject): String
 }
 
-/** Runs tool calls and builds the tool section of the system prompt. */
+private class SimpleTool(
+    override val name: String,
+    override val description: String,
+    override val params: List<ToolParam>,
+    override val isLookup: Boolean = false,
+    val block: suspend (JSONObject) -> String,
+) : Tool {
+    override suspend fun run(args: JSONObject) = block(args)
+}
+
+/** Runs tool calls and builds the Qwen3.5 tool block + GBNF grammar for the system prompt. */
 class ToolRunner(
-    private val memory: MemoryStore,
+    private val memory: MemoryManager,
     private val persona: PersonaLoader,
-    private val knowledge: KnowledgeRegistry,
+    private val router: KnowledgeRouter,
+    private val connectors: ConnectorManager,
 ) {
-    private val tools: List<Tool> = listOf(
-        object : Tool {
-            override val name = "memory_search"
-            override val spec = """memory_search {"query": str} — search saved memories (keyword + BM25). Returns ids."""
-            override suspend fun run(args: JSONObject): String {
-                val hits = memory.search(args.optString("query"), args.optInt("limit", 5))
-                return if (hits.isEmpty()) "no matching memories" else hits.joinToString("\n") { (m, _) ->
-                    "[${m.id}] ${if (m.assumption) "ASSUMPTION: " else ""}${m.text} (${m.category})"
-                }
-            }
+    private val builtIn: List<Tool> = listOf(
+        SimpleTool("memory_search", "Search what PocketMind remembers about the user (saved facts, past chats, the MEMORY.md record, persona Part B). Hybrid keyword + vector search; returns ids.",
+            listOf(ToolParam("query", "string", "Short keyword query", required = true), ToolParam("limit", "integer", "Max results (default 5)")), isLookup = true) { a ->
+            memory.searchForTool(a.optString("query"), a.optInt("limit", 5), docs = false)
         },
-        object : Tool {
-            override val name = "memory_save"
-            override val spec = """memory_save {"text": str, "category": str, "assumption": bool} — save one self-contained durable fact or preference."""
-            override suspend fun run(args: JSONObject): String {
-                val text = args.optString("text").trim()
-                if (text.isEmpty()) return "error: text is empty"
-                val m = memory.save(text, args.optString("category", "general"), args.optBoolean("assumption", false), "model")
-                return "saved [${m.id}]"
-            }
+        SimpleTool("memory_save", "Save one self-contained durable fact or preference about the user.",
+            listOf(ToolParam("text", "string", "One sentence with provenance", required = true),
+                ToolParam("category", "string", "profile, people, facts, plans, notes, insights, shadow"),
+                ToolParam("assumption", "boolean", "true when not verified by the user"),
+                ToolParam("importance", "integer", "1 (normal) to 3 (critical)"))) { a ->
+            val text = a.optString("text").trim()
+            if (text.isEmpty()) "error: text is empty"
+            else memory.save(text, a.optString("category", "general"), a.optBoolean("assumption", false), "model", a.optInt("importance", 1)).let { "saved [${it.id}]" }
         },
-        object : Tool {
-            override val name = "memory_update"
-            override val spec = """memory_update {"id": str, "text": str} — replace a memory's text."""
-            override suspend fun run(args: JSONObject): String =
-                memory.update(args.optString("id"), args.optString("text").takeIf { it.isNotBlank() })?.let { "updated [${it.id}]" } ?: "error: no memory with that id"
+        SimpleTool("memory_update", "Replace a memory's text.",
+            listOf(ToolParam("id", "string", "Memory id", required = true), ToolParam("text", "string", "New text", required = true))) { a ->
+            memory.update(a.optString("id"), a.optString("text").takeIf { it.isNotBlank() })?.let { "updated [${it.id}]" } ?: "error: no memory with that id"
         },
-        object : Tool {
-            override val name = "memory_forget"
-            override val spec = """memory_forget {"id": str} — delete a memory."""
-            override suspend fun run(args: JSONObject): String =
-                if (memory.forget(args.optString("id"))) "forgotten" else "error: no memory with that id"
+        SimpleTool("memory_forget", "Delete a memory (every copy, including its search-index entry).",
+            listOf(ToolParam("id", "string", "Memory id", required = true))) { a ->
+            if (memory.forget(a.optString("id"))) "forgotten" else "error: no memory with that id"
         },
-        object : Tool {
-            override val name = "persona_section"
-            override val spec = """persona_section {"title": str} — read a PERSONALITY.md section; empty title lists sections."""
-            override suspend fun run(args: JSONObject): String {
-                val secs = persona.retrievableSections()
-                val t = args.optString("title").trim()
-                if (t.isEmpty()) return "sections: " + secs.joinToString("; ") { it.title }
-                val s = secs.firstOrNull { it.title.contains(t, true) } ?: return "no section matching \"$t\""
-                return "## ${s.title}\n${s.body}".take(4000)
-            }
+        SimpleTool("persona_section", "Read a Part B reference section of CORE, SOUL, MEMORY or PERSONALITY. Empty title lists sections.",
+            listOf(ToolParam("title", "string", "Section title or number, e.g. \"13. Knowledge-Source Protocol\""))) { a ->
+            val secs = persona.retrievableSections()
+            val t = a.optString("title").trim()
+            if (t.isEmpty()) "sections: " + secs.joinToString("; ") { "${it.file} ${it.title}" }
+            else secs.firstOrNull { it.title.contains(t, true) }?.let { "## ${it.title} (${it.file})\n${it.body}".take(4000) } ?: "no section matching \"$t\""
         },
-        object : Tool {
-            override val name = "knowledge"
-            override val spec = """knowledge {"source": str, "query": str, "lang": str} — look something up in an enabled public source (online only)."""
-            override suspend fun run(args: JSONObject): String {
-                val id = args.optString("source")
-                val src = knowledge.byId(id) ?: return "error: unknown source \"$id\""
-                if (src.id !in knowledge.enabled.value) return "error: source \"$id\" is switched off in Sources"
-                return runCatching {
-                    src.query(args.optString("query"), args.optString("lang", "en").ifBlank { "en" }, args.optInt("limit", 5))
-                }.getOrElse { "error from ${src.name}: ${it.message}" }
-            }
+        SimpleTool("docs_search", "Search the user's imported documents and indexed folders on this phone.",
+            listOf(ToolParam("query", "string", "Keyword query", required = true)), isLookup = true) { a ->
+            memory.searchForTool(a.optString("query"), 5, docs = true)
+        },
+        SimpleTool("calculator", "Exact arithmetic: + - * / % ^, factorial, sqrt, ln, log, trig, min, max, round. Use for any non-trivial arithmetic.",
+            listOf(ToolParam("expression", "string", "e.g. (1.07^10 - 1) * 2500", required = true))) { a ->
+            runCatching { Calculator.evaluate(a.optString("expression")) }.getOrElse { "error: ${it.message}" }
+        },
+        SimpleTool("knowledge_search", "PocketMind Knowledge: one search over offline packs and many free public databases (encyclopedias in any language, science and medicine, law and government data, economics, weather, geography, history, books, music, film, art, space, code and security). The app picks the right sources, searches them in parallel and returns results with [n] source, date citations.",
+            listOf(ToolParam("query", "string", "What to look up, as short keywords or a place/name/ID", required = true),
+                ToolParam("topic", "string", "Optional topic hint, e.g. medicine, law, weather, economics, security, books"),
+                ToolParam("lang", "string", "Language code for encyclopedias, default en")), isLookup = true) { a ->
+            router.search(a.optString("query"), a.optString("topic").ifBlank { null }, a.optString("lang", "en").ifBlank { "en" })
         },
     )
 
+    /** Built-in tools plus the tools of every enabled, connected MCP connector. */
+    fun tools(): List<Tool> {
+        val list = builtIn.toMutableList()
+        list += connectors.tools()
+        return list
+    }
+
+    fun find(name: String): Tool? = tools().firstOrNull { it.name == name }
+
     suspend fun run(call: ToolCall): String {
-        val tool = tools.firstOrNull { it.name == call.name } ?: return "error: unknown tool \"${call.name}\""
+        val tool = find(call.name) ?: return "error: unknown tool \"${call.name}\""
         return runCatching { tool.run(call.arguments) }.getOrElse { "error: ${it.message}" }.take(6000)
     }
 
-    /** Tool section of the system prompt. Lists only enabled sources. */
-    fun instructions(): String = buildString {
-        appendLine("## Tools available in this app")
-        appendLine("To call a tool, write exactly one line and then stop:")
-        appendLine("""<tool_call>{"name": "tool_name", "arguments": {...}}</tool_call>""")
-        appendLine("The app runs it and replies with <tool_response>{...}</tool_response>. Then continue. Use at most 4 calls per answer.")
-        tools.forEach { appendLine("- ${it.spec}") }
-        val srcs = knowledge.enabledSources()
-        if (srcs.isNotEmpty()) {
-            appendLine("Knowledge sources (use as \"source\"):")
-            srcs.forEach { appendLine("  - ${it.id}: ${it.description}") }
-        }
-    }
+    private fun definitions(): List<JSONObject> = tools().map { t -> ToolProtocol.definition(t.name, t.description, t.params) }
+
+    /** Qwen3.5 "# Tools" block for the start of the system prompt. */
+    fun toolBlock(): String = ToolProtocol.toolBlock(definitions())
+
+    /** GBNF for calls to exactly these tools and parameter names. */
+    fun grammar(): String = ToolProtocol.grammar(tools().map { t -> t.name to t.params.map { it.name } })
 }

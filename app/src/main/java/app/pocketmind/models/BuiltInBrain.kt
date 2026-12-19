@@ -25,76 +25,97 @@ sealed interface BrainSetup {
 class LowStorageException(val neededBytes: Long, val freeBytes: Long) :
     IllegalStateException("Not enough free storage")
 
+/** The unpacked brain: text weights, vision projector and the RAG embedder. */
+data class BrainFiles(val model: File, val mmproj: File?, val embedder: File?)
+
 /**
- * PocketMind ships its model inside the APK (assets/model/pocketmind.gguf, stored uncompressed).
- * llama.cpp needs a real file path, so on first launch the asset is copied once to private
+ * PocketMind ships its brain inside the APK (assets/model/*.gguf, stored uncompressed):
+ * the Qwen3.5-2B text weights, its vision projector (mmproj) and the bge-small embedder.
+ * llama.cpp needs real file paths, so on first launch each asset is copied once to private
  * internal storage (filesDir/brain) and verified by size. Later launches skip the copy.
  * Nothing is ever downloaded.
  */
 class BuiltInBrain(private val context: Context) {
     val dir: File = File(context.filesDir, "brain")
     val file: File = File(dir, FILE_NAME)
+    val mmprojFile: File = File(dir, MMPROJ_NAME)
+    val embedderFile: File = File(dir, EMBED_NAME)
+
+    private val assets = listOf(ASSET to file, MMPROJ_ASSET to mmprojFile, EMBED_ASSET to embedderFile)
 
     private val _state = MutableStateFlow<BrainSetup>(BrainSetup.Checking)
     val state: StateFlow<BrainSetup> = _state
 
+    private fun sizeOf(asset: String): Long? = runCatching { context.assets.openFd(asset).use { it.length } }.getOrNull()
+
     /** Size of the bundled model. The asset is stored uncompressed, so openFd works. */
     fun assetSize(): Long = context.assets.openFd(ASSET).use { it.length }
 
-    fun isInstalled(): Boolean = runCatching { file.exists() && file.length() == assetSize() }.getOrDefault(false)
+    private fun pending(): List<Triple<String, File, Long>> = assets.mapNotNull { (a, f) ->
+        val size = sizeOf(a) ?: return@mapNotNull null
+        if (f.exists() && f.length() == size) null else Triple(a, f, size)
+    }
+
+    fun isInstalled(): Boolean = runCatching { file.exists() && pending().isEmpty() }.getOrDefault(false)
 
     /** Bytes still needed in internal storage for the first-launch copy (0 when already set up). */
-    fun bytesNeeded(): Long = if (isInstalled()) 0L else runCatching { assetSize() + SAFETY_MARGIN }.getOrDefault(0L)
+    fun bytesNeeded(): Long = runCatching { pending().sumOf { it.third }.let { if (it == 0L) 0L else it + SAFETY_MARGIN } }.getOrDefault(0L)
 
-    suspend fun ensureInstalled(): Result<File> = withContext(Dispatchers.IO) {
+    fun files(): BrainFiles = BrainFiles(file, mmprojFile.takeIf { it.exists() }, embedderFile.takeIf { it.exists() })
+
+    suspend fun ensureInstalled(): Result<BrainFiles> = withContext(Dispatchers.IO) {
         runCatching {
-            val total = runCatching { assetSize() }.getOrElse {
+            runCatching { assetSize() }.getOrElse {
                 error("This copy of PocketMind is missing its built-in brain. Please reinstall the APK from the PocketMind releases page.")
             }
-            if (file.exists() && file.length() == total) {
+            val todo = pending()
+            if (todo.isEmpty()) {
                 _state.value = BrainSetup.Ready(file)
-                return@runCatching file
+                return@runCatching files()
             }
             dir.mkdirs()
-            val tmp = File(dir, "$FILE_NAME.part")
-            tmp.delete()
-            file.delete()
             cleanupLegacyDownloads()
+            todo.forEach { (_, f, _) -> f.delete() }
+            val total = todo.sumOf { it.third }
             val free = StatFs(dir.absolutePath).availableBytes
             if (free < total + SAFETY_MARGIN) throw LowStorageException(total + SAFETY_MARGIN, free)
 
+            var done = 0L
             _state.value = BrainSetup.Copying(0, total)
-            context.assets.open(ASSET).use { input ->
-                tmp.outputStream().use { output ->
-                    val buf = ByteArray(1 shl 20)
-                    var written = 0L
-                    var lastEmit = 0L
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        output.write(buf, 0, n)
-                        written += n
-                        if (written - lastEmit >= 8L * 1024 * 1024) {
-                            lastEmit = written
-                            _state.value = BrainSetup.Copying(written, total)
+            for ((asset, target, size) in todo) {
+                val tmp = File(dir, "${target.name}.part")
+                tmp.delete()
+                context.assets.open(asset).use { input ->
+                    tmp.outputStream().use { output ->
+                        val buf = ByteArray(1 shl 20)
+                        var lastEmit = 0L
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            output.write(buf, 0, n)
+                            done += n
+                            if (done - lastEmit >= 8L * 1024 * 1024) {
+                                lastEmit = done
+                                _state.value = BrainSetup.Copying(done, total)
+                            }
                         }
+                        output.fd.sync()
                     }
-                    output.fd.sync()
                 }
+                if (tmp.length() != size) {
+                    val got = tmp.length()
+                    tmp.delete()
+                    error("Setup was interrupted (copied $got of $size bytes of ${target.name}). Tap Try again.")
+                }
+                if (!isGguf(tmp)) {
+                    tmp.delete()
+                    error("The built-in brain looks damaged. Please reinstall PocketMind.")
+                }
+                check(tmp.renameTo(target)) { "Could not finish setting up ${target.name}" }
             }
-            if (tmp.length() != total) {
-                val got = tmp.length()
-                tmp.delete()
-                error("Setup was interrupted (copied $got of $total bytes). Tap Try again.")
-            }
-            if (!isGguf(tmp)) {
-                tmp.delete()
-                error("The built-in brain looks damaged. Please reinstall PocketMind.")
-            }
-            check(tmp.renameTo(file)) { "Could not finish setting up the brain file" }
             _state.value = BrainSetup.Ready(file)
-            file
+            files()
         }.onFailure { e ->
             _state.value = when (e) {
                 is LowStorageException -> BrainSetup.Failed(
@@ -151,6 +172,10 @@ class BuiltInBrain(private val context: Context) {
     companion object {
         const val ASSET = "model/pocketmind.gguf"
         const val FILE_NAME = "pocketmind.gguf"
+        const val MMPROJ_ASSET = "model/pocketmind-vision.gguf"
+        const val MMPROJ_NAME = "pocketmind-vision.gguf"
+        const val EMBED_ASSET = "model/embedder.gguf"
+        const val EMBED_NAME = "embedder.gguf"
         /** Headroom kept free after the copy (KV cache file, chats, memory). */
         const val SAFETY_MARGIN = 300L * 1024 * 1024
     }

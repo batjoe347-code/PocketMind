@@ -1,16 +1,20 @@
 package app.pocketmind.ui
 
 import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,16 +23,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pocketmind.chat.ChatMessage
 import app.pocketmind.chat.MainViewModel
 import app.pocketmind.chat.Screen
+import app.pocketmind.device.DeviceState
 import app.pocketmind.llm.EngineState
 import app.pocketmind.models.BrainSetup
 import app.pocketmind.models.RuntimeTuning
+import app.pocketmind.rag.PmDb
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,9 +47,7 @@ fun PocketMindRoot(vm: MainViewModel) {
     val engineState by vm.engineStateFlow.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val notice by vm.notice
-    LaunchedEffect(notice) {
-        notice?.let { snackbar.showSnackbar(it); vm.notice.value = null }
-    }
+    LaunchedEffect(notice) { notice?.let { snackbar.showSnackbar(it); vm.notice.value = null } }
     val setup by vm.brainState.collectAsState()
     if (setup is BrainSetup.Copying || setup is BrainSetup.Failed) {
         BrainSetupScreen(setup, onRetry = { vm.retrySetup() })
@@ -49,50 +57,42 @@ fun PocketMindRoot(vm: MainViewModel) {
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("PocketMind", fontWeight = FontWeight.SemiBold)
-                        Text(statusLine(engineState), style = MaterialTheme.typography.labelSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (screen == Screen.Settings) "Settings" else "PocketMind", fontWeight = FontWeight.SemiBold)
+                        if (screen == Screen.Chat) { Spacer(Modifier.width(8.dp)); StatusDot(engineState) }
                     }
                 },
+                navigationIcon = {
+                    if (screen == Screen.Settings) IconButton(onClick = { vm.screen.value = Screen.Chat }) { Icon(Icons.Default.ArrowBack, "Back") }
+                },
                 actions = {
-                    if (screen == Screen.Chat) IconButton(onClick = { vm.newConversation() }) { Icon(Icons.Default.Add, "New chat") }
+                    if (screen == Screen.Chat) {
+                        IconButton(onClick = { vm.newConversation() }) { Icon(Icons.Default.Add, "New chat") }
+                        IconButton(onClick = { vm.screen.value = Screen.Settings }) { Icon(Icons.Default.Settings, "Settings") }
+                    }
                 }
             )
-        },
-        bottomBar = {
-            NavigationBar {
-                listOf(
-                    Triple(Screen.Chat, Icons.Default.Home, "Chat"),
-                    Triple(Screen.Device, Icons.Default.Info, "Device"),
-                    Triple(Screen.Sources, Icons.Default.Search, "Sources"),
-                    Triple(Screen.Memory, Icons.Default.Star, "Memory"),
-                    Triple(Screen.Settings, Icons.Default.Settings, "Settings"),
-                ).forEach { (s, icon, label) ->
-                    NavigationBarItem(selected = screen == s, onClick = { vm.screen.value = s },
-                        icon = { Icon(icon, label) }, label = { Text(label, fontSize = 11.sp) })
-                }
-            }
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (screen) {
                 Screen.Chat -> ChatScreen(vm, engineState)
-                Screen.Device -> DeviceScreen(vm)
-                Screen.Sources -> SourcesScreen(vm)
-                Screen.Memory -> MemoryScreen(vm)
                 Screen.Settings -> SettingsScreen(vm)
             }
         }
     }
 }
 
-private fun statusLine(s: EngineState) = when (s) {
-    EngineState.Uninitialized, EngineState.Idle -> "Waking up…"
-    is EngineState.Loading -> s.what
-    is EngineState.Ready -> "Ready · on-device"
-    EngineState.Generating -> "Thinking on-device…"
-    is EngineState.Error -> "Error: ${s.message}"
+/** A subtle status dot: green ready, amber busy, red error. Details live in Settings → Developer info. */
+@Composable
+private fun StatusDot(s: EngineState) {
+    val c = when (s) {
+        is EngineState.Ready -> Color(0xFF3DBE6B)
+        is EngineState.Error -> Color(0xFFE5484D)
+        else -> Color(0xFFF5A524)
+    }
+    Box(Modifier.size(8.dp).clip(CircleShape).background(c))
 }
 
 // ------------------------------------------------------------------ Chat
@@ -101,16 +101,22 @@ private fun statusLine(s: EngineState) = when (s) {
 fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
     var input by remember { mutableStateOf("") }
     var showHistory by remember { mutableStateOf(false) }
+    var attachMenu by remember { mutableStateOf(false) }
     val generating by vm.generating
+    val attachment by vm.attachment
     val listState = rememberLazyListState()
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> vm.attachImage(u) } }
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> vm.attachVideo(u) } }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> vm.attachPdf(u) } }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { it?.let { b -> vm.attachCamera(b) } }
     LaunchedEffect(vm.messages.size, vm.messages.lastOrNull()?.text?.length) {
         if (vm.messages.isNotEmpty()) listState.scrollToItem(vm.messages.size - 1)
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) "Hide history" else "History (${vm.conversations.size})") }
-            Spacer(Modifier.weight(1f))
-            Text("ctx ${vm.contextUsed.value}/${vm.settings.nCtx}", style = MaterialTheme.typography.labelSmall)
+        if (vm.conversations.isNotEmpty()) {
+            TextButton(onClick = { showHistory = !showHistory }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text(if (showHistory) "Hide past chats" else "Past chats (${vm.conversations.size})")
+            }
         }
         if (showHistory) {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp)) {
@@ -127,33 +133,51 @@ fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
         if (vm.messages.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (engineState is EngineState.Ready) "Everything runs on this phone. Say hello."
+                    if (engineState is EngineState.Ready) "Everything runs on this phone. Say hello, or attach a photo, video or PDF."
                     else "PocketMind is waking up. Its brain is built in, so nothing needs downloading.",
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(12.dp)) {
-                itemsIndexed(vm.messages) { _, m -> MessageBubble(m.role, m.text) }
+                itemsIndexed(vm.messages) { _, m -> MessageBubble(m) }
+            }
+        }
+        attachment?.let { a ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AssistChip(onClick = { vm.clearAttachment() }, label = { Text("📎 ${a.label}  ✕") })
             }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                IconButton(onClick = { attachMenu = true }) { Icon(Icons.Default.AddCircle, "Attach") }
+                DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                    DropdownMenuItem(text = { Text("Photo") }, onClick = { attachMenu = false; pickImage.launch("image/*") })
+                    DropdownMenuItem(text = { Text("Camera") }, onClick = { attachMenu = false; camera.launch(null) })
+                    DropdownMenuItem(text = { Text("Video") }, onClick = { attachMenu = false; pickVideo.launch("video/*") })
+                    DropdownMenuItem(text = { Text("PDF document") }, onClick = { attachMenu = false; pickPdf.launch("application/pdf") })
+                    DropdownMenuItem(text = { Text(if (vm.thinkNext.value) "Think: on for next message" else "Think it through (next message)") },
+                        onClick = { attachMenu = false; vm.thinkNext.value = !vm.thinkNext.value })
+                    DropdownMenuItem(text = { Text("Translate to English") }, onClick = { attachMenu = false; vm.send(input, "English"); input = "" })
+                }
+            }
             OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f),
-                placeholder = { Text("Message") }, maxLines = 5)
+                placeholder = { Text(if (vm.thinkNext.value) "Message (thinking on)" else "Message") }, maxLines = 5)
             Spacer(Modifier.width(8.dp))
             if (generating) {
                 FilledIconButton(onClick = { vm.stop() }) { Icon(Icons.Default.Close, "Stop") }
             } else {
-                FilledIconButton(onClick = { vm.send(input); input = "" }, enabled = input.isNotBlank()) { Icon(Icons.Default.Send, "Send") }
+                FilledIconButton(onClick = { vm.send(input); input = "" }, enabled = input.isNotBlank() || attachment != null) { Icon(Icons.Default.Send, "Send") }
             }
         }
     }
 }
 
 @Composable
-private fun MessageBubble(role: String, text: String) {
-    val isUser = role == "user"
-    val isTool = role == "tool"
+private fun MessageBubble(m: ChatMessage) {
+    val isUser = m.role == "user"
+    val isTool = m.role == "tool" || m.role == "toolview"
+    var showThought by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
         Surface(
             shape = RoundedCornerShape(14.dp),
@@ -164,12 +188,18 @@ private fun MessageBubble(role: String, text: String) {
             },
             modifier = Modifier.widthIn(max = 320.dp)
         ) {
-            Text(
-                if (isTool) "🔧 $text" else text.ifEmpty { "…" },
-                Modifier.padding(10.dp),
-                fontFamily = if (isTool) FontFamily.Monospace else FontFamily.Default,
-                fontSize = if (isTool) 12.sp else 15.sp
-            )
+            Column(Modifier.padding(10.dp)) {
+                m.thought?.let { t ->
+                    Text(if (showThought) "Hide thinking" else "Show thinking", style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.clickable { showThought = !showThought })
+                    if (showThought) Text(t, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    if (isTool) "🔧 ${m.text}" else m.text.ifEmpty { "…" },
+                    fontFamily = if (isTool) FontFamily.Monospace else FontFamily.Default,
+                    fontSize = if (isTool) 12.sp else 15.sp
+                )
+            }
         }
     }
 }
@@ -179,11 +209,7 @@ private fun MessageBubble(role: String, text: String) {
 @Composable
 fun BrainSetupScreen(state: BrainSetup, onRetry: () -> Unit) {
     val context = LocalContext.current
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("PocketMind", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(24.dp))
         when (state) {
@@ -192,15 +218,9 @@ fun BrainSetupScreen(state: BrainSetup, onRetry: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "${Formatter.formatFileSize(context, state.bytes)} / ${Formatter.formatFileSize(context, state.total)}",
-                    style = MaterialTheme.typography.labelMedium
-                )
+                Text("${Formatter.formatFileSize(context, state.bytes)} / ${Formatter.formatFileSize(context, state.total)}", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    "This happens once, on first launch. Nothing is downloaded: the brain ships inside the app.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text("This happens once, on first launch. Nothing is downloaded: the brain ships inside the app.", style = MaterialTheme.typography.bodySmall)
             }
             is BrainSetup.Failed -> {
                 Text(if (state.lowStorage) "Not enough storage" else "Setup didn't finish", style = MaterialTheme.typography.titleMedium)
@@ -216,30 +236,61 @@ fun BrainSetupScreen(state: BrainSetup, onRetry: () -> Unit) {
 
 // ------------------------------------------------------------------ Settings
 
+private enum class Section(val title: String, val subtitle: String) {
+    Brain("Brain", "Threads, context, thinking, custom model"),
+    Memory("Memory", "What PocketMind remembers, documents, encrypted export"),
+    Connectors("Connectors", "Add MCP connectors to other services"),
+    Device("Device", "This phone and how PocketMind is tuned for it"),
+    Developer("Developer info", "Working memory, speed, model, cache, sources, logs"),
+    About("About", "Licences and privacy"),
+}
+
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
+    var section by remember { mutableStateOf<Section?>(null) }
+    BackHandler { if (section != null) section = null else vm.screen.value = Screen.Chat }
+    when (section) {
+        null -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
+            items(Section.values().toList()) { s ->
+                ListItem(headlineContent = { Text(s.title) }, supportingContent = { Text(s.subtitle) },
+                    modifier = Modifier.clickable { section = s })
+                HorizontalDivider()
+            }
+        }
+        Section.Brain -> BrainSettings(vm)
+        Section.Memory -> MemorySettings(vm)
+        Section.Connectors -> ConnectorSettings(vm)
+        Section.Device -> DeviceSettings(vm)
+        Section.Developer -> DeveloperInfo(vm)
+        Section.About -> AboutSettings()
+    }
+}
+
+@Composable
+private fun BrainSettings(vm: MainViewModel) {
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importCustomModel(it) } }
     var threads by remember { mutableIntStateOf(vm.settings.threads) }
     var nCtx by remember { mutableIntStateOf(vm.settings.nCtx.coerceAtLeast(RuntimeTuning.MIN_CTX)) }
-    var advanced by remember { mutableStateOf(vm.settings.useCustomModel) }
+    var thinking by remember { mutableStateOf(vm.settings.thinking) }
+    var spec by remember { mutableStateOf(vm.settings.draftMax > 0) }
+    var verify by remember { mutableStateOf(vm.settings.verifyAnswers) }
     var useCustom by remember { mutableStateOf(vm.settings.useCustomModel) }
-    var showLicense by remember { mutableStateOf(false) }
-    val versionName = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
-    }
-
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("PocketMind's brain", style = MaterialTheme.typography.titleLarge)
             Text("Built into the app and runs entirely on this phone. Tuned automatically for this device.", style = MaterialTheme.typography.bodySmall)
-        }
-        item {
             Text("Threads: $threads")
             Slider(value = threads.toFloat(), onValueChange = { threads = it.toInt(); vm.setThreads(threads) }, valueRange = 1f..8f, steps = 6)
-            Text("Context window: $nCtx tokens (the persona uses ~6k)")
+            Text("Working memory (context): ${nCtx / 1024}k tokens")
             Slider(value = nCtx.toFloat(), onValueChange = { nCtx = (it.toInt() / 1024) * 1024; vm.setContext(nCtx) }, valueRange = 8192f..32768f, steps = 23)
-            Text("Batch size: ${vm.settings.nBatch}", style = MaterialTheme.typography.bodySmall)
+        }
+        item { Toggle("Think before every answer", "Slower, better on hard problems. Off: only when you tap Think or ask.", thinking) { thinking = it; vm.settings.thinking = it } }
+        item { Toggle("Speculative decoding", "Faster replies by reusing text patterns (n-gram lookup). Applies after Apply.", spec) { spec = it; vm.settings.draftMax = if (it) 4 else 0 } }
+        item { Toggle("Double-check sourced answers", "One verification pass after lookups (skipped on light phones, when hot or on low battery).", verify) { verify = it; vm.settings.verifyAnswers = it } }
+        item {
+            Toggle("Two-brain mode (coming later)", "Uses a small 0.8B brain for quick turns. Not bundled yet: it would push the APK past GitHub's 2 GB limit; it will arrive as a brain pack.", false, enabled = false) {}
+        }
+        item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.useDeviceTuning(); threads = vm.settings.threads; nCtx = vm.settings.nCtx }) { Text("Use device tuning") }
                 Button(onClick = { vm.reloadModel() }) { Text("Apply") }
@@ -247,150 +298,59 @@ fun SettingsScreen(vm: MainViewModel) {
         }
         item {
             HorizontalDivider()
-            Row(Modifier.fillMaxWidth().clickable { advanced = !advanced }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Advanced", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(if (advanced) "Hide" else "Show", style = MaterialTheme.typography.labelLarge)
-            }
+            Toggle("Use a custom .gguf file", "Advanced. Must use the ChatML template (Qwen family). Vision only with the built-in brain.", useCustom) { useCustom = it; vm.setUseCustomModel(it) }
         }
-        if (advanced) {
-            item {
+        if (useCustom) {
+            item { OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a local .gguf file") } }
+            items(vm.customModels) { f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Use a custom .gguf file", fontWeight = FontWeight.Medium)
-                        Text("Off by default. Runs a model file already on your phone instead of the built-in brain.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(checked = useCustom, onCheckedChange = { useCustom = it; vm.setUseCustomModel(it) })
-                }
-            }
-            if (useCustom) {
-                item {
-                    OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a local .gguf file") }
-                }
-                items(vm.customModels) { f ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val active = vm.settings.customModelPath == f.absolutePath
-                        Text("${f.name} (${Formatter.formatFileSize(context, f.length())})" + if (active) " · active" else "", Modifier.weight(1f))
-                        TextButton(onClick = { vm.selectCustomModel(f) }) { Text("Use") }
-                        TextButton(onClick = { vm.deleteCustomModel(f) }) { Text("Delete") }
-                    }
+                    val active = vm.settings.customModelPath == f.absolutePath
+                    Text("${f.name} (${Formatter.formatFileSize(context, f.length())})" + if (active) " · active" else "", Modifier.weight(1f))
+                    TextButton(onClick = { vm.selectCustomModel(f) }) { Text("Use") }
+                    TextButton(onClick = { vm.deleteCustomModel(f) }) { Text("Delete") }
                 }
             }
         }
-        item {
-            HorizontalDivider()
-            Text("About", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-            Text("PocketMind $versionName", fontWeight = FontWeight.Medium)
-            Text(
-                "PocketMind's built-in brain is based on Qwen2.5-1.5B-Instruct (Q4_K_M GGUF) by the Qwen team, Alibaba Cloud, " +
-                    "used under the Apache License 2.0. Inference runs with llama.cpp (MIT License). " +
-                    "PocketMind's own code is MIT licensed. Full notices: THIRD_PARTY_NOTICES.md at github.com/batjoe347-code/PocketMind.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            TextButton(onClick = { showLicense = true }) { Text("View Qwen2.5 license (Apache-2.0)") }
-        }
-    }
-    if (showLicense) {
-        val text = remember {
-            runCatching { context.assets.open("licenses/Qwen2.5-LICENSE.txt").bufferedReader().use { it.readText() } }
-                .getOrDefault("Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0")
-        }
-        AlertDialog(
-            onDismissRequest = { showLicense = false },
-            confirmButton = { TextButton(onClick = { showLicense = false }) { Text("Close") } },
-            title = { Text("Qwen2.5 license") },
-            text = { Text(text, Modifier.verticalScroll(rememberScrollState()), fontSize = 11.sp) }
-        )
-    }
-}
-
-// ------------------------------------------------------------------ Device
-
-@Composable
-fun DeviceScreen(vm: MainViewModel) {
-    val context = LocalContext.current
-    val p = vm.device.value
-    val rec = vm.tuning.value
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("This device", style = MaterialTheme.typography.titleLarge)
-        if (p == null) { CircularProgressIndicator(); return@Column }
-        Spec("Phone", "${p.manufacturer} ${p.model}")
-        Spec("Android", "${p.androidVersion} (API ${p.sdkInt})")
-        Spec("ABI", p.abis.joinToString(", "))
-        Spec("RAM", "${Formatter.formatFileSize(context, p.totalRamBytes)} total · ${Formatter.formatFileSize(context, p.availRamBytes)} available")
-        Spec("CPU", "${p.cpuCores} cores · ${p.bigCores} performance cores")
-        if (p.maxFreqsKHz.isNotEmpty()) Spec("Max clocks", p.maxFreqsKHz.joinToString(" ") { "%.1f".format(it / 1_000_000.0) } + " GHz")
-        Spec("GPU", "${p.gpuRenderer} (${p.gpuVendor})")
-        Spec("Free storage", "${Formatter.formatFileSize(context, p.freeStorageBytes)} of ${Formatter.formatFileSize(context, p.totalStorageBytes)}")
-        if (vm.engine.systemInfo.isNotBlank()) Spec("llama.cpp", vm.engine.systemInfo)
-        HorizontalDivider()
-        if (rec != null) {
-            Text("How PocketMind runs here", style = MaterialTheme.typography.titleMedium)
-            Text(rec.reason)
-            Text("Threads ${rec.threads} · context ${rec.nCtx} tokens · batch ${rec.nBatch}")
-            Text("In use now: threads ${vm.settings.threads} · context ${vm.settings.nCtx} · batch ${vm.settings.nBatch}", style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.useDeviceTuning(); vm.reloadModel() }) { Text("Use device tuning") }
-                OutlinedButton(onClick = { vm.screen.value = Screen.Settings }) { Text("Adjust") }
-            }
-        }
-        Text("Inference runs on the CPU (arm64 NEON/dotprod/i8mm variants picked at runtime). GPU offload is planned.", style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun Spec(label: String, value: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.width(110.dp), fontWeight = FontWeight.Medium)
-        Text(value, Modifier.weight(1f))
+private fun Toggle(title: String, sub: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Text(sub, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 
-// ------------------------------------------------------------------ Sources
-
 @Composable
-fun SourcesScreen(vm: MainViewModel) {
-    val enabled by vm.knowledge.enabled.collectAsState()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Text("Knowledge sources", style = MaterialTheme.typography.titleLarge)
-            Text(
-                (if (vm.knowledge.http.isOnline()) "Online. " else "Offline: sources are unavailable (cached answers still work). ") +
-                    "All are free public APIs with no keys. Answers are cached on the phone.",
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        items(vm.knowledge.all, key = { it.id }) { s ->
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.name, fontWeight = FontWeight.SemiBold)
-                        Text(s.description, style = MaterialTheme.typography.bodySmall)
-                        Text("${s.homepage} · ${s.terms}", style = MaterialTheme.typography.labelSmall)
-                    }
-                    Switch(checked = s.id in enabled, onCheckedChange = { vm.setSourceEnabled(s.id, it) })
-                }
-            }
-        }
-        item { OutlinedButton(onClick = { vm.clearSourceCache() }) { Text("Clear cached answers") } }
-    }
-}
-
-// ------------------------------------------------------------------ Memory
-
-@Composable
-fun MemoryScreen(vm: MainViewModel) {
+private fun MemorySettings(vm: MainViewModel) {
     var query by remember { mutableStateOf("") }
     var newText by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     val shown = remember(query, vm.memories.toList()) { vm.searchMemories(query) }
+    val docPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> vm.importDocument(u) } }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let { u -> vm.exportMemory(u, password) } }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { u -> vm.importMemory(u, password) } }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Memory", style = MaterialTheme.typography.titleLarge)
-        Text("Saved on this phone only. PocketMind can search, save, update and forget these.", style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp), placeholder = { Text("Search (BM25)") }, singleLine = true)
+        Text("Saved on this phone only, encrypted with a key in Android's Keystore.", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp), placeholder = { Text("Search") }, singleLine = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(newText, { newText = it }, Modifier.weight(1f), placeholder = { Text("Add a memory") })
             TextButton(onClick = { vm.addMemory(newText, "general"); newText = "" }) { Text("Save") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { docPicker.launch("text/*") }) { Text("Add document") }
+            OutlinedTextField(password, { password = it }, Modifier.weight(1f), placeholder = { Text("Export password") },
+                singleLine = true, visualTransformation = PasswordVisualTransformation())
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { if (password.length >= 8) exporter.launch("pocketmind-memory.pmx") else vm.notice.value = "Use a password of 8+ characters" }) { Text("Export (encrypted)") }
+            TextButton(onClick = { if (password.isNotEmpty()) importer.launch(arrayOf("*/*")) else vm.notice.value = "Enter the export's password first" }) { Text("Import") }
         }
         LazyColumn(Modifier.weight(1f)) {
             items(shown, key = { it.id }) { m ->
@@ -402,7 +362,7 @@ fun MemoryScreen(vm: MainViewModel) {
                             TextButton(onClick = { editing = null }) { Text("Cancel") }
                         }
                     } else {
-                        Text((if (m.assumption) "ASSUMPTION: " else "") + m.text)
+                        Text((if (m.importance >= 3) "!! " else if (m.importance == 2) "! " else "") + (if (m.assumption) "ASSUMPTION: " else "") + m.text)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${m.category} · ${m.source} · [${m.id}]", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                             TextButton(onClick = { editing = m.id; editText = m.text }) { Text("Edit") }
@@ -412,5 +372,171 @@ fun MemoryScreen(vm: MainViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ConnectorSettings(vm: MainViewModel) {
+    var q by remember { mutableStateOf("") }
+    var tokenFor by remember { mutableStateOf<String?>(null) }
+    var token by remember { mutableStateOf("") }
+    val connected by vm.connectors.list.collectAsState()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Text("Connectors let PocketMind use other services through the Model Context Protocol (MCP). No AI API keys are involved; " +
+                "some services need your own account token.", style = MaterialTheme.typography.bodySmall)
+        }
+        if (connected.isNotEmpty()) item { Text("Connected", style = MaterialTheme.typography.titleMedium) }
+        items(connected, key = { it.id }) { c ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(c.title, fontWeight = FontWeight.SemiBold)
+                            Text("${c.status} · ${c.tools.size} tools", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = c.enabled, onCheckedChange = { vm.setConnectorEnabled(c.id, it) })
+                    }
+                    Row {
+                        TextButton(onClick = { tokenFor = c.id; token = "" }) { Text("Sign in with token") }
+                        TextButton(onClick = { vm.removeConnector(c.id) }) { Text("Remove") }
+                    }
+                    if (tokenFor == c.id) {
+                        OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), placeholder = { Text("Access token for ${c.title}") },
+                            singleLine = true, visualTransformation = PasswordVisualTransformation())
+                        TextButton(onClick = { vm.setConnectorToken(c.id, token); tokenFor = null }) { Text("Save token") }
+                    }
+                }
+            }
+        }
+        item {
+            Text("Find connectors", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(q, { q = it }, Modifier.weight(1f), placeholder = { Text("Search the MCP Registry") }, singleLine = true)
+                IconButton(onClick = { vm.searchRegistry(q) }) { Icon(Icons.Default.Search, "Search") }
+            }
+            if (vm.registryBusy.value) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        items(vm.registryResults, key = { it.name }) { s ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(s.title, fontWeight = FontWeight.SemiBold)
+                    Text(s.description, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                    Text(s.name + (s.bestRemote?.let { " · ${it.type}" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                    when {
+                        s.desktopOnly -> Text("Desktop-only (runs as a local program); can't run on Android", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                        s.bestRemote == null -> Text("No remote endpoint published", style = MaterialTheme.typography.labelMedium)
+                        connected.any { it.registryName == s.name } -> Text("Connected", style = MaterialTheme.typography.labelMedium)
+                        else -> TextButton(onClick = { vm.connect(s, null) }) { Text("Connect") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceSettings(vm: MainViewModel) {
+    val context = LocalContext.current
+    val p = vm.device.value
+    val rec = vm.tuning.value
+    val s = remember { DeviceState.read(context) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (p == null) { CircularProgressIndicator(); return@Column }
+        Spec("Phone", "${p.manufacturer} ${p.model}")
+        Spec("Android", "${p.androidVersion} (API ${p.sdkInt})")
+        Spec("RAM", "${Formatter.formatFileSize(context, p.totalRamBytes)} total · ${Formatter.formatFileSize(context, s.availRamBytes)} available")
+        Spec("CPU", "${p.cpuCores} cores · ${p.bigCores} performance cores")
+        Spec("GPU", "${p.gpuRenderer} (${p.gpuVendor})")
+        Spec("Storage", "${Formatter.formatFileSize(context, s.freeStorageBytes)} free")
+        Spec("Battery", "${s.batteryPct}%" + if (s.charging) " · charging" else "")
+        Spec("Heat", s.thermalName)
+        Spec("Network", s.network)
+        HorizontalDivider()
+        if (rec != null) {
+            Text("How PocketMind runs here", style = MaterialTheme.typography.titleMedium)
+            Text(rec.reason)
+            Text("Hot phone or battery under 20%: fewer threads, no thinking unless asked, fewer video frames.", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { vm.useDeviceTuning(); vm.reloadModel() }) { Text("Use device tuning") }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DeveloperInfo(vm: MainViewModel) {
+    val context = LocalContext.current
+    val used = vm.contextUsed.value
+    val total = vm.settings.nCtx
+    var exact by remember { mutableStateOf(false) }
+    val pct = if (total > 0) used * 100 / total else 0
+    val files = remember { vm.brain.files() }
+    val health = remember { vm.router.allHealth() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Working memory $pct%", fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.combinedClickable(onClick = { exact = !exact }, onLongClick = { exact = !exact }))
+        Text(if (exact) "$used of $total tokens in the context window" else "Tap or long-press for exact token counts", style = MaterialTheme.typography.bodySmall)
+        LinearProgressIndicator(progress = { (pct / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        Spec("Speed", "%.1f tokens/s (last reply)".format(vm.tokensPerSec.value))
+        Spec("Threads", "${vm.settings.threads} · batch ${vm.settings.nBatch}")
+        Spec("Model", "${files.model.name} — Qwen3.5-2B Q4_K_M (${Formatter.formatFileSize(context, files.model.length())})")
+        Spec("Vision", files.mmproj?.let { "${it.name} — mmproj Q8_0 (${Formatter.formatFileSize(context, it.length())}) · ${if (vm.engine.visionReady) "on" else "off"}" } ?: "missing")
+        Spec("Embedder", files.embedder?.let { "${it.name} — bge-small-en-v1.5 Q8_0 · ${if (vm.engine.embedderReady) "on" else "off"}" } ?: "missing")
+        Spec("KV cache", "${if (vm.settings.kvQuant) "q8_0" else "f16"} · flash attention · persona state saved on disk")
+        Spec("Speculation", if (vm.settings.draftMax > 0) "n-gram, ${vm.settings.draftMax} draft tokens" else "off")
+        Spec("Thinking", "budget ${vm.settings.thinkBudget} tokens; ${if (vm.settings.thinking) "always" else "on request"}")
+        Spec("RAG", runCatching { PmDb.version() }.getOrDefault("unavailable"))
+        Spec("Knowledge", "${vm.router.catalog.size} catalog entries (${vm.router.catalog.count { it.queryable }} queryable); " +
+            "${health.count { it.disabledUntil > System.currentTimeMillis() }} paused after failures")
+        if (vm.engine.systemInfo.isNotBlank()) Spec("llama.cpp", vm.engine.systemInfo)
+        HorizontalDivider()
+        Text("Source health (ok / failed)", style = MaterialTheme.typography.titleSmall)
+        health.filter { it.ok + it.fail > 0 }.forEach { h ->
+            Text("${h.id}: ${h.ok} / ${h.fail}" + if (h.disabledUntil > System.currentTimeMillis()) " · paused" else "", fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+        }
+        TextButton(onClick = { vm.router.resetHealth() }) { Text("Reset source health") }
+        HorizontalDivider()
+        Text("Log", style = MaterialTheme.typography.titleSmall)
+        vm.log.all().takeLast(80).reversed().forEach { Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace) }
+    }
+}
+
+@Composable
+private fun AboutSettings() {
+    val context = LocalContext.current
+    var showLicense by remember { mutableStateOf(false) }
+    val versionName = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("PocketMind $versionName", fontWeight = FontWeight.Medium)
+        Text("PocketMind uses no credits and no API keys: its brain runs fully on this phone.", fontWeight = FontWeight.Medium)
+        Text(
+            "Built-in brain: Qwen3.5-2B (Q4_K_M GGUF) with its vision projector (Q8_0 GGUF), by the Qwen team, Alibaba Cloud, Apache License 2.0. " +
+                "Embedder: bge-small-en-v1.5 (BAAI, MIT). Inference: llama.cpp (MIT). Local search: SQLite (public domain) and sqlite-vec (MIT/Apache-2.0). " +
+                "PocketMind's own code is MIT licensed. Full notices: THIRD_PARTY_NOTICES.md at github.com/batjoe347-code/PocketMind.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text("Online lookups (PocketMind Knowledge, connectors) only happen when the brain decides it needs them; they send just the search words to that public source.",
+            style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { showLicense = true }) { Text("View Qwen3.5 licence (Apache-2.0)") }
+    }
+    if (showLicense) {
+        val text = remember {
+            runCatching { context.assets.open("licenses/Qwen3.5-LICENSE.txt").bufferedReader().use { it.readText() } }
+                .getOrDefault("Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0")
+        }
+        AlertDialog(
+            onDismissRequest = { showLicense = false },
+            confirmButton = { TextButton(onClick = { showLicense = false }) { Text("Close") } },
+            title = { Text("Qwen3.5 licence") },
+            text = { Text(text, Modifier.verticalScroll(rememberScrollState()), fontSize = 11.sp) }
+        )
+    }
+}
+
+@Composable
+private fun Spec(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, Modifier.width(110.dp), fontWeight = FontWeight.Medium)
+        Text(value, Modifier.weight(1f))
     }
 }
