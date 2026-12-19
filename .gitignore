@@ -9,3 +9,5 @@ build/
 .cxx/
 dist/
 *.gguf
+# Built-in brain: fetched by CI at build time, never committed (GitHub 100 MB file limit)
+app/src/main/assets/model/pocketmind.gguf

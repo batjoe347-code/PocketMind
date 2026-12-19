@@ -8,7 +8,7 @@ internal object LlamaNative {
 
     external fun init(nativeLibDir: String)
     external fun load(modelPath: String): Int
-    external fun prepare(nCtx: Int, nThreads: Int, temperature: Float): Int
+    external fun prepare(nCtx: Int, nThreads: Int, nBatch: Int, temperature: Float): Int
     external fun systemInfo(): String
     external fun processSystemPrompt(prompt: String, cachePath: String): Int
     external fun addHistory(role: String, content: String): Int

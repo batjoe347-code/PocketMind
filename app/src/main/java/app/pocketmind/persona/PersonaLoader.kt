@@ -43,6 +43,11 @@ class PersonaLoader(private val context: Context) {
         sections("PERSONALITY.md", personality).filterNot { it.title.contains("Runtime Card", true) }
 
     fun buildSystemPrompt(toolInstructions: String): String = buildString {
+        appendLine("You are PocketMind, an AI that lives entirely on this phone. Your brain is built into the PocketMind app and runs on-device; " +
+            "you need no internet connection or API key to think. When asked who or what you are, say you are PocketMind. " +
+            "If asked about the underlying technology, be truthful: your built-in brain is based on the open-weight Qwen2.5-1.5B-Instruct model " +
+            "(Apache-2.0), run with llama.cpp, and shaped by the persona files below.")
+        appendLine(); appendLine("---"); appendLine()
         appendLine(core.trim()); appendLine(); appendLine("---"); appendLine()
         appendLine(soul.trim()); appendLine(); appendLine("---"); appendLine()
         appendLine(memory.trim()); appendLine(); appendLine("---"); appendLine()

@@ -12,8 +12,8 @@ import app.pocketmind.device.DeviceProfile
 import app.pocketmind.llm.EngineConfig
 import app.pocketmind.llm.EngineState
 import app.pocketmind.memory.MemoryItem
-import app.pocketmind.models.ModelSpec
-import app.pocketmind.models.Recommendation
+import app.pocketmind.models.RuntimeTuning
+import app.pocketmind.models.Tuning
 import app.pocketmind.tools.ToolProtocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,22 +25,22 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Screen { Chat, Models, Device, Sources, Memory }
+enum class Screen { Chat, Device, Sources, Memory, Settings }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as PocketMindApp
     val engine = app.engine
-    val models = app.models
+    val brain = app.brain
     val knowledge = app.knowledge
     val settings: Settings = app.settings
 
     val screen = mutableStateOf(Screen.Chat)
     val device = mutableStateOf<DeviceProfile?>(null)
-    val recommendation = mutableStateOf<Recommendation?>(null)
+    val tuning = mutableStateOf<Tuning?>(null)
     val messages = mutableStateListOf<ChatMessage>()
     val conversations = mutableStateListOf<Conversation>()
     val memories = mutableStateListOf<MemoryItem>()
-    val installed = mutableStateListOf<File>()
+    val customModels = mutableStateListOf<File>()
     val generating = mutableStateOf(false)
     val notice = mutableStateOf<String?>(null)
     val contextUsed = mutableStateOf(0)
@@ -48,44 +48,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var conversationId: String = app.conversations.newId()
     private var conversationTitle = "New chat"
     private var genJob: Job? = null
-    private var downloadJob: Job? = null
+    private var setupJob: Job? = null
     private var promptDirty = false
 
     init {
-        refreshInstalled()
+        refreshCustomModels()
         refreshMemories()
         refreshConversations()
         viewModelScope.launch {
-            val (profile, rec) = withContext(Dispatchers.Default) { Settings.detect(app) }
+            val (profile, t) = withContext(Dispatchers.Default) { Settings.detect(app, brain.bytesNeeded()) }
             device.value = profile
-            recommendation.value = rec
-            if (!settings.firstLaunchDone) {
-                settings.applyRecommendation(rec)
-                settings.firstLaunchDone = true
-                screen.value = Screen.Device
+            tuning.value = t
+            if (settings.tunedVersion < Settings.TUNING_VERSION) {
+                settings.applyTuning(t)
+                settings.tunedVersion = Settings.TUNING_VERSION
             }
-            autoLoad()
+            setupAndLoad()
         }
         viewModelScope.launch { knowledge.enabled.drop(1).collect { promptDirty = true } }
     }
 
-    // ---------------------------------------------------------------- models
+    // ---------------------------------------------------------------- brain
 
-    private fun config() = EngineConfig(settings.nCtx, settings.threads, settings.temperature)
+    val brainState get() = brain.state
+
+    private fun config() = EngineConfig(
+        settings.nCtx.coerceAtLeast(RuntimeTuning.MIN_CTX), settings.threads, settings.nBatch, settings.temperature
+    )
 
     private fun systemPrompt() = app.persona.buildSystemPrompt(app.tools.instructions())
 
-    private suspend fun autoLoad() {
-        val path = settings.modelPath?.let { File(it) }?.takeIf { it.exists() }
-            ?: recommendation.value?.model?.let { models.fileFor(it) }?.takeIf { it.exists() }
-            ?: installed.firstOrNull()
-        if (path != null) loadModel(path)
+    /** First launch copies the built-in brain out of the APK (with a progress screen); later launches just load it. */
+    fun setupAndLoad() {
+        if (setupJob?.isActive == true) return
+        setupJob = viewModelScope.launch {
+            val custom = settings.customModelPath?.let { File(it) }?.takeIf { settings.useCustomModel && it.exists() }
+            if (custom != null) { loadModel(custom); return@launch }
+            brain.ensureInstalled().onSuccess { loadModel(it) }
+        }
     }
 
-    fun selectModel(file: File) = viewModelScope.launch { loadModel(file) }
+    fun retrySetup() = setupAndLoad()
 
     private suspend fun loadModel(file: File) {
-        settings.modelPath = file.absolutePath
         promptDirty = false
         engine.load(file, config(), systemPrompt()).onSuccess {
             replayHistory()
@@ -102,49 +107,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         (if (m.role == "assistant") "assistant" else "user") to m.raw
     }
 
-    fun download(spec: ModelSpec) {
-        if (downloadJob?.isActive == true) return
-        downloadJob = viewModelScope.launch {
-            models.download(spec).onSuccess {
-                refreshInstalled()
-                if (!engine.isLoaded()) loadModel(it)
-            }.onFailure { notice.value = "Download paused: ${it.message}. Tap Resume to continue." }
-        }
-    }
-
-    fun cancelDownload() { downloadJob?.cancel() }
-
-    fun importModel(uri: Uri) = viewModelScope.launch {
-        notice.value = "Importing model…"
-        models.import(uri).onSuccess {
-            refreshInstalled(); notice.value = "Imported ${it.name}"
-            if (!engine.isLoaded()) loadModel(it)
-        }.onFailure { notice.value = "Import failed: ${it.message}" }
-    }
-
-    fun deleteModel(file: File) {
-        if (settings.modelPath == file.absolutePath) settings.modelPath = null
-        models.delete(file); refreshInstalled()
-    }
-
-    fun refreshInstalled() { installed.clear(); installed.addAll(models.installed()) }
-
-    fun useRecommended() {
-        recommendation.value?.let { settings.applyRecommendation(it) }
-        notice.value = "Applied recommended settings. Reload the model to use them."
+    fun useDeviceTuning() {
+        tuning.value?.let { settings.applyTuning(it) }
+        notice.value = "Applied device-tuned settings. Tap Apply to restart PocketMind's brain with them."
     }
 
     fun setThreads(n: Int) { settings.threads = n.coerceIn(1, 12) }
-    fun setContext(n: Int) { settings.nCtx = n.coerceIn(4096, 32768) }
+    fun setContext(n: Int) { settings.nCtx = n.coerceIn(RuntimeTuning.MIN_CTX, 32768) }
 
-    fun reloadModel() { settings.modelPath?.let { selectModel(File(it)) } }
+    /** Reloads whichever brain is active (built-in, or a custom file when the advanced switch is on). */
+    fun reloadModel() {
+        if (generating.value) return
+        viewModelScope.launch {
+            val custom = settings.customModelPath?.let { File(it) }?.takeIf { settings.useCustomModel && it.exists() }
+            if (custom != null) loadModel(custom)
+            else brain.ensureInstalled().onSuccess { loadModel(it) }
+        }
+    }
+
+    // ---------------------------------------------------------------- advanced: custom model
+
+    fun setUseCustomModel(on: Boolean) {
+        settings.useCustomModel = on
+        if (!on || settings.customModelPath != null) reloadModel()
+    }
+
+    fun importCustomModel(uri: Uri) = viewModelScope.launch {
+        notice.value = "Importing model…"
+        brain.importCustom(uri).onSuccess {
+            refreshCustomModels(); notice.value = "Imported ${it.name}"
+            settings.customModelPath = it.absolutePath
+            if (settings.useCustomModel) loadModel(it)
+        }.onFailure { notice.value = "Import failed: ${it.message}" }
+    }
+
+    fun selectCustomModel(file: File) {
+        settings.customModelPath = file.absolutePath
+        if (settings.useCustomModel) reloadModel()
+    }
+
+    fun deleteCustomModel(file: File) {
+        val wasActive = settings.customModelPath == file.absolutePath
+        if (wasActive) settings.customModelPath = null
+        brain.deleteCustom(file); refreshCustomModels()
+        if (wasActive && settings.useCustomModel) reloadModel()
+    }
+
+    fun refreshCustomModels() { customModels.clear(); customModels.addAll(brain.customModels()) }
 
     // ---------------------------------------------------------------- chat
 
     fun send(text: String) {
         val userText = text.trim()
         if (userText.isEmpty() || generating.value) return
-        if (!engine.isLoaded()) { notice.value = "No model loaded yet. Open Models to download or import one."; return }
+        if (!engine.isLoaded()) { notice.value = "PocketMind's brain is still waking up. One moment."; return }
         genJob = viewModelScope.launch {
             generating.value = true
             try {

@@ -103,7 +103,7 @@ class Http(private val context: Context) {
         const val HOUR = 3_600_000L
         const val DAY = 24 * HOUR
         // Wikimedia, Nominatim, Crossref and OpenAlex ask for an identifying User-Agent.
-        const val USER_AGENT = "PocketMind/0.1 (on-device assistant; +https://github.com/batjoe347-code/PocketMind)"
+        const val USER_AGENT = "PocketMind/0.2 (on-device assistant; +https://github.com/batjoe347-code/PocketMind)"
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
         private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
     }

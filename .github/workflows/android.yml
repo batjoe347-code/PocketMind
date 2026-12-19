@@ -12,14 +12,52 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  VERSION: v0.2.0
+  # PocketMind's built-in brain: Qwen2.5-1.5B-Instruct Q4_K_M (Apache-2.0). Bundled into the APK, never committed.
+  MODEL_URL: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+  MODEL_BYTES: "1117320736"
+  MODEL_SHA256: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+  MODEL_PATH: app/src/main/assets/model/pocketmind.gguf
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
+      - name: Free disk space (the 1.1 GB model is copied several times during packaging)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Model cache key (from the URL)
+        id: modelkey
+        run: echo "key=pocketmind-gguf-$(printf '%s' "$MODEL_URL" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache built-in model
+        id: modelcache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MODEL_PATH }}
+          key: ${{ steps.modelkey.outputs.key }}
+
+      - name: Download built-in model
+        if: steps.modelcache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$(dirname "$MODEL_PATH")"
+          curl -fL --retry 5 --retry-delay 10 --retry-all-errors -o "$MODEL_PATH" "$MODEL_URL"
+
+      - name: Verify built-in model
+        run: |
+          size=$(stat -c %s "$MODEL_PATH")
+          echo "model size: $size bytes"
+          test "$size" = "$MODEL_BYTES"
+          test "$(head -c 4 "$MODEL_PATH")" = "GGUF"
+          echo "$MODEL_SHA256  $MODEL_PATH" | sha256sum -c -
 
       - uses: actions/setup-java@v4
         with:
@@ -42,23 +80,50 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace assembleDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/PocketMind-v0.1.0-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/PocketMind-$VERSION-debug.apk"
+
+      - name: Check APK size and contents
+        run: |
+          APK="dist/PocketMind-$VERSION-debug.apk"
+          size=$(stat -c %s "$APK")
+          echo "APK size: $size bytes ($(numfmt --to=iec "$size"))"
+          echo "APK_SIZE=$size" >> "$GITHUB_ENV"
+          # GitHub release assets must be < 2 GiB
+          test "$size" -lt 2147483648
+          unzip -lv "$APK" | grep -E "assets/model/pocketmind.gguf|lib/arm64-v8a/libpocketmind.so"
+          # the model must be Stored (not deflated) so it can be opened with openFd
+          unzip -lv "$APK" | grep "assets/model/pocketmind.gguf" | grep -q " Stored "
+          rm -rf app/build/intermediates app/.cxx
 
       - uses: actions/upload-artifact@v4
         with:
           name: PocketMind-debug-apk
-          path: dist/PocketMind-v0.1.0-debug.apk
+          path: dist/PocketMind-${{ env.VERSION }}-debug.apk
+          compression-level: 0
+          retention-days: 7
 
-      - name: Publish GitHub Release v0.1.0
+      - name: Publish GitHub Release ${{ env.VERSION }} (pre-release)
         if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1.0
-          target_commitish: ${{ github.sha }}
-          name: PocketMind v0.1.0 (Phase 1)
-          prerelease: true
-          files: dist/PocketMind-v0.1.0-debug.apk
-          body: |
-            Phase 1 debug build: on-device chat (llama.cpp), device auto-detection, model download/import,
-            persona files, local memory, JSON tool calling and public knowledge sources.
-            Install: download PocketMind-v0.1.0-debug.apk on an arm64 Android 8.0+ phone and open it.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK="dist/PocketMind-$VERSION-debug.apk"
+          cat > notes.md <<'EOF'
+          PocketMind v0.2.0: the brain is built in.
+
+          - No model downloads. PocketMind's brain ships inside the APK and runs entirely on the phone.
+          - First launch unpacks the brain once ("Setting up PocketMind's brain…"); needs ~2.5 GB free storage for that step.
+          - Device detection now tunes threads, context size and batch size for the built-in brain.
+          - Persona, memory (BM25), tools, knowledge sources and the Sources screen are unchanged.
+          - Built-in brain based on Qwen2.5-1.5B-Instruct (Q4_K_M GGUF), Apache License 2.0, Qwen team / Alibaba Cloud. See THIRD_PARTY_NOTICES.md.
+
+          Install: download the APK below on an arm64 Android 8.0+ phone and open it. Debug-signed build.
+          EOF
+          sed -i 's/^          //' notes.md
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release upload "$VERSION" "$APK" --clobber
+            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (built-in brain)"
+          else
+            gh release create "$VERSION" "$APK" --prerelease --target "$GITHUB_SHA" \
+              --title "PocketMind $VERSION (built-in brain)" --notes-file notes.md
+          fi

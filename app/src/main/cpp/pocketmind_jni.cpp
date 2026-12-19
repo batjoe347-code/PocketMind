@@ -21,7 +21,7 @@
 #define JNI_FN(name) Java_app_pocketmind_llm_LlamaNative_##name
 
 constexpr int   OVERFLOW_HEADROOM = 4;
-constexpr int   BATCH_SIZE        = 512;
+static int      g_batch_size      = 512;   // tuned per device in prepare()
 
 static llama_model               *g_model    = nullptr;
 static llama_context             *g_context  = nullptr;
@@ -91,8 +91,8 @@ static std::string chat_add_and_format(const std::string &role, const std::strin
 }
 
 static int decode_tokens(const llama_tokens &tokens, bool compute_last_logit) {
-    for (int i = 0; i < (int) tokens.size(); i += BATCH_SIZE) {
-        const int n = std::min((int) tokens.size() - i, BATCH_SIZE);
+    for (int i = 0; i < (int) tokens.size(); i += g_batch_size) {
+        const int n = std::min((int) tokens.size() - i, g_batch_size);
         g_batch.clear();
         if (current_position + n >= g_n_ctx - OVERFLOW_HEADROOM) {
             shift_context();
@@ -152,8 +152,9 @@ JNI_FN(load)(JNIEnv *env, jobject, jstring jpath) {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-JNI_FN(prepare)(JNIEnv *, jobject, jint nCtx, jint nThreads, jfloat temperature) {
+JNI_FN(prepare)(JNIEnv *, jobject, jint nCtx, jint nThreads, jint nBatch, jfloat temperature) {
     if (!g_model) return 1;
+    g_batch_size = nBatch >= 32 ? std::min((int) nBatch, 2048) : 512;
     g_n_ctx = nCtx > 0 ? nCtx : 8192;
     const int trained = llama_model_n_ctx_train(g_model);
     if (trained > 0 && g_n_ctx > trained) g_n_ctx = trained;
@@ -163,8 +164,8 @@ JNI_FN(prepare)(JNIEnv *, jobject, jint nCtx, jint nThreads, jfloat temperature)
 
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = g_n_ctx;
-    cp.n_batch = BATCH_SIZE;
-    cp.n_ubatch = BATCH_SIZE;
+    cp.n_batch = g_batch_size;
+    cp.n_ubatch = g_batch_size;
     cp.n_threads = threads;
     cp.n_threads_batch = threads;
     g_context = llama_init_from_model(g_model, cp);
@@ -175,7 +176,7 @@ JNI_FN(prepare)(JNIEnv *, jobject, jint nCtx, jint nThreads, jfloat temperature)
     common_params_sampling sp;
     sp.temp = temperature;
     g_sampler = common_sampler_init(g_model, sp);
-    LOGi("prepared: n_ctx=%d threads=%d temp=%.2f", g_n_ctx, threads, temperature);
+    LOGi("prepared: n_ctx=%d threads=%d batch=%d temp=%.2f", g_n_ctx, threads, g_batch_size, temperature);
     return 0;
 }
 

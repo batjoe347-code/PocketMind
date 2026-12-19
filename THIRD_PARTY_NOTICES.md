@@ -7,10 +7,11 @@ PocketMind's own code is MIT licensed (see LICENSE). It builds on and talks to t
 - Gradle wrapper (`gradlew`, `gradle/wrapper/gradle-wrapper.jar`) — Apache License 2.0, Gradle Inc.
 - AndroidX / Jetpack Compose, Kotlin, kotlinx.coroutines — Apache License 2.0.
 
-## Models (downloaded by the user at runtime, not bundled)
-- Qwen2.5-1.5B-Instruct and Qwen2.5-7B-Instruct — Apache 2.0 (Alibaba Cloud / Qwen team). 7B GGUF quantised by bartowski.
-- Qwen2.5-3B-Instruct — Qwen Research License (non-commercial terms; read before commercial use).
-- Llama 3.1 8B Instruct — Llama 3.1 Community License (Meta). GGUF quantised by bartowski.
+## Built-in model (bundled inside the APK)
+- **Qwen2.5-1.5B-Instruct** (GGUF, Q4_K_M quantisation, file `qwen2.5-1.5b-instruct-q4_k_m.gguf` from https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF), Copyright (c) Alibaba Cloud / the Qwen team. Licensed under the **Apache License, Version 2.0**; a copy of the license ships in the app (`assets/licenses/Qwen2.5-LICENSE.txt`, viewable under Settings → About) and is available at https://www.apache.org/licenses/LICENSE-2.0.
+  - Modifications: none to the weights. The file is renamed to `pocketmind.gguf`, bundled in the APK, and presented in the app as "PocketMind"; PocketMind's persona files are supplied as a system prompt at runtime.
+  - The model file is not stored in this git repository; the CI workflow fetches it from the URL above at build time and verifies its SHA-256.
+- Optional (Settings → Advanced, off by default): users may import their own `.gguf` file, which keeps its own license.
 
 ## Data sources (queried at runtime)
 | Source | Terms |

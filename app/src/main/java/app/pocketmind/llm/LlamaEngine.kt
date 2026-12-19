@@ -13,7 +13,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 
-data class EngineConfig(val nCtx: Int, val nThreads: Int, val temperature: Float = 0.6f)
+data class EngineConfig(val nCtx: Int, val nThreads: Int, val nBatch: Int = 512, val temperature: Float = 0.6f)
+
+/** The name the UI shows for the model, whatever file backs it. */
+const val BRAIN_NAME = "PocketMind"
 
 sealed interface EngineState {
     data object Uninitialized : EngineState
@@ -54,14 +57,14 @@ class LlamaEngine(private val appContext: Context) {
             if (loadedPath != null) {
                 LlamaNative.unload(); loadedPath = null
             }
-            _state.value = EngineState.Loading("Loading ${modelFile.name}")
-            check(LlamaNative.load(modelFile.absolutePath) == 0) { "Could not load ${modelFile.name}" }
-            check(LlamaNative.prepare(config.nCtx, config.nThreads, config.temperature) == 0) { "Could not create a context" }
+            _state.value = EngineState.Loading("Waking up $BRAIN_NAME")
+            check(LlamaNative.load(modelFile.absolutePath) == 0) { "Could not load $BRAIN_NAME's brain (${modelFile.name})" }
+            check(LlamaNative.prepare(config.nCtx, config.nThreads, config.nBatch, config.temperature) == 0) { "Could not create a context" }
             loadedPath = modelFile.absolutePath
             _state.value = EngineState.Loading("Reading persona (first run can take a minute)")
             val rc = LlamaNative.processSystemPrompt(systemPrompt, cacheFile(modelFile, config, systemPrompt).absolutePath)
             check(rc == 0) { "System prompt failed (code $rc). Try a larger context size." }
-            _state.value = EngineState.Ready(modelFile.name)
+            _state.value = EngineState.Ready(BRAIN_NAME)
         }.onFailure { _state.value = EngineState.Error(it.message ?: "load failed") }
     }
 
@@ -71,7 +74,7 @@ class LlamaEngine(private val appContext: Context) {
         _state.value = EngineState.Loading("Opening conversation")
         LlamaNative.processSystemPrompt(systemPrompt, cacheFile(File(path), config, systemPrompt).absolutePath)
         history.forEach { (role, content) -> LlamaNative.addHistory(role, content) }
-        _state.value = EngineState.Ready(File(path).name)
+        _state.value = EngineState.Ready(BRAIN_NAME)
     }
 
     /** Streams the model's reply to a prompt from [role]. Cancel or call [stop] to end early. */
@@ -87,7 +90,7 @@ class LlamaEngine(private val appContext: Context) {
             }
         } finally {
             LlamaNative.finishTurn()
-            _state.value = EngineState.Ready(File(loadedPath!!).name)
+            _state.value = EngineState.Ready(BRAIN_NAME)
         }
     }.flowOn(dispatcher)
 

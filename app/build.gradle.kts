@@ -13,8 +13,8 @@ android {
         applicationId = "app.pocketmind"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -71,6 +71,12 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // The built-in brain (assets/model/pocketmind.gguf, ~1.1 GB) must stay uncompressed in the APK:
+    // smaller install, and AssetManager.openFd() can report its exact size for verification.
+    androidResources {
+        noCompress += "gguf"
     }
 
     packaging {
