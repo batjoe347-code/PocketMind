@@ -1,0 +1,4066 @@
+{
+ "name": "PocketMind Supreme Brain source registry",
+ "version": 1,
+ "built": "2026-12-19",
+ "licence_policy": "Kept only permissive licences as reported by the Hugging Face datasets API (cardData/tags), checked in bulk on 2026-12-19: apache-2.0, mit, cc-by-4.0, cc0-1.0, odc-by, cdla-permissive-2.0. Non-commercial, share-alike, gated, unknown or missing licences were dropped (smoltalk and the Tulu-3 persona sets were confirmed from their dataset cards). CC-BY / ODC-By need attribution when redistributing.",
+ "tracks": {
+  "0": "Supreme only (code, tools)",
+  "1": "Science, medicine & health",
+  "2": "History, geography, humanities & languages",
+  "3": "Law, government, business & economics",
+  "4": "Creative: game design, art, music, writing & sound",
+  "5": "Everyday life, practical skills & general reasoning"
+ },
+ "fields": "key, dataset, config, split, topic, track, license, format (converter in supreme_lib.py), fields (column mapping/filters), rows (default sample size), available (rows in split), short_ok, url",
+ "sources": [
+  {
+   "short_ok": false,
+   "key": "hammamwahab/fitness-qa",
+   "slug": "hammamwahab_fitness_qa",
+   "dataset": "hammamwahab/fitness-qa",
+   "config": null,
+   "split": "train",
+   "topic": "health",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer",
+    "ctx": "context"
+   },
+   "rows": 220,
+   "available": 123153,
+   "url": "https://huggingface.co/datasets/hammamwahab/fitness-qa"
+  },
+  {
+   "short_ok": false,
+   "key": "i-am-mushfiq/FirstAidQA",
+   "slug": "i_am_mushfiq_firstaidqa",
+   "dataset": "i-am-mushfiq/FirstAidQA",
+   "config": null,
+   "split": "train",
+   "topic": "health",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 220,
+   "available": 5550,
+   "url": "https://huggingface.co/datasets/i-am-mushfiq/FirstAidQA"
+  },
+  {
+   "short_ok": false,
+   "key": "jtatman/mental_health_psychology_curated_alpaca",
+   "slug": "jtatman_mental_health_psychology_curated_alpaca",
+   "dataset": "jtatman/mental_health_psychology_curated_alpaca",
+   "config": null,
+   "split": "train",
+   "topic": "health",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 4804,
+   "url": "https://huggingface.co/datasets/jtatman/mental_health_psychology_curated_alpaca"
+  },
+  {
+   "short_ok": false,
+   "key": "ChilleD/SVAMP",
+   "slug": "chilled_svamp",
+   "dataset": "ChilleD/SVAMP",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "svamp",
+   "fields": {},
+   "rows": 160,
+   "available": 700,
+   "url": "https://huggingface.co/datasets/ChilleD/SVAMP"
+  },
+  {
+   "short_ok": false,
+   "key": "EleutherAI/hendrycks_math:algebra",
+   "slug": "eleutherai_hendrycks_math_algebra",
+   "dataset": "EleutherAI/hendrycks_math",
+   "config": "algebra",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 1744,
+   "url": "https://huggingface.co/datasets/EleutherAI/hendrycks_math"
+  },
+  {
+   "short_ok": false,
+   "key": "EleutherAI/hendrycks_math:counting_and_probability",
+   "slug": "eleutherai_hendrycks_math_counting_and_probability",
+   "dataset": "EleutherAI/hendrycks_math",
+   "config": "counting_and_probability",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 771,
+   "url": "https://huggingface.co/datasets/EleutherAI/hendrycks_math"
+  },
+  {
+   "short_ok": false,
+   "key": "EleutherAI/hendrycks_math:geometry",
+   "slug": "eleutherai_hendrycks_math_geometry",
+   "dataset": "EleutherAI/hendrycks_math",
+   "config": "geometry",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 870,
+   "url": "https://huggingface.co/datasets/EleutherAI/hendrycks_math"
+  },
+  {
+   "short_ok": false,
+   "key": "EleutherAI/hendrycks_math:intermediate_algebra",
+   "slug": "eleutherai_hendrycks_math_intermediate_algebra",
+   "dataset": "EleutherAI/hendrycks_math",
+   "config": "intermediate_algebra",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 1295,
+   "url": "https://huggingface.co/datasets/EleutherAI/hendrycks_math"
+  },
+  {
+   "short_ok": false,
+   "key": "EleutherAI/hendrycks_math:number_theory",
+   "slug": "eleutherai_hendrycks_math_number_theory",
+   "dataset": "EleutherAI/hendrycks_math",
+   "config": "number_theory",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 869,
+   "url": "https://huggingface.co/datasets/EleutherAI/hendrycks_math"
+  },
+  {
+   "short_ok": false,
+   "key": "EleutherAI/hendrycks_math:prealgebra",
+   "slug": "eleutherai_hendrycks_math_prealgebra",
+   "dataset": "EleutherAI/hendrycks_math",
+   "config": "prealgebra",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 1205,
+   "url": "https://huggingface.co/datasets/EleutherAI/hendrycks_math"
+  },
+  {
+   "short_ok": false,
+   "key": "EleutherAI/hendrycks_math:precalculus",
+   "slug": "eleutherai_hendrycks_math_precalculus",
+   "dataset": "EleutherAI/hendrycks_math",
+   "config": "precalculus",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 746,
+   "url": "https://huggingface.co/datasets/EleutherAI/hendrycks_math"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:auto_math_text",
+   "slug": "huggingfacetb_cosmopedia_auto_math_text",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "auto_math_text",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 160,
+   "available": 1949895,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "TIGER-Lab/MathInstruct",
+   "slug": "tiger_lab_mathinstruct",
+   "dataset": "TIGER-Lab/MathInstruct",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output"
+   },
+   "rows": 160,
+   "available": 262039,
+   "url": "https://huggingface.co/datasets/TIGER-Lab/MathInstruct"
+  },
+  {
+   "short_ok": false,
+   "key": "ajibawa-2023/Maths-College",
+   "slug": "ajibawa_2023_maths_college",
+   "dataset": "ajibawa-2023/Maths-College",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output"
+   },
+   "rows": 160,
+   "available": 969980,
+   "url": "https://huggingface.co/datasets/ajibawa-2023/Maths-College"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/tulu-3-sft-personas-algebra",
+   "slug": "allenai_tulu_3_sft_personas_algebra",
+   "dataset": "allenai/tulu-3-sft-personas-algebra",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "odc-by",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 160,
+   "available": 20000,
+   "url": "https://huggingface.co/datasets/allenai/tulu-3-sft-personas-algebra"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/tulu-3-sft-personas-math",
+   "slug": "allenai_tulu_3_sft_personas_math",
+   "dataset": "allenai/tulu-3-sft-personas-math",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "odc-by",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 160,
+   "available": 149960,
+   "url": "https://huggingface.co/datasets/allenai/tulu-3-sft-personas-math"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/tulu-3-sft-personas-math-grade",
+   "slug": "allenai_tulu_3_sft_personas_math_grade",
+   "dataset": "allenai/tulu-3-sft-personas-math-grade",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "odc-by",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 160,
+   "available": 49980,
+   "url": "https://huggingface.co/datasets/allenai/tulu-3-sft-personas-math-grade"
+  },
+  {
+   "short_ok": false,
+   "key": "deepmind/aqua_rat",
+   "slug": "deepmind_aqua_rat",
+   "dataset": "deepmind/aqua_rat",
+   "config": "raw",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "aqua",
+   "fields": {},
+   "rows": 160,
+   "available": 97467,
+   "url": "https://huggingface.co/datasets/deepmind/aqua_rat"
+  },
+  {
+   "short_ok": false,
+   "key": "meta-math/MetaMathQA",
+   "slug": "meta_math_metamathqa",
+   "dataset": "meta-math/MetaMathQA",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "query",
+    "a": "response"
+   },
+   "rows": 160,
+   "available": 395000,
+   "url": "https://huggingface.co/datasets/meta-math/MetaMathQA"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-math-word-problems-200k",
+   "slug": "microsoft_orca_math_word_problems_200k",
+   "dataset": "microsoft/orca-math-word-problems-200k",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 160,
+   "available": 200035,
+   "url": "https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/Llama-Nemotron-Post-Training-Dataset:SFT/math",
+   "slug": "nvidia_llama_nemotron_post_training_dataset_sft_math",
+   "dataset": "nvidia/Llama-Nemotron-Post-Training-Dataset",
+   "config": "SFT",
+   "split": "math",
+   "topic": "math",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "nemotron",
+   "fields": {},
+   "rows": 160,
+   "available": 276536,
+   "url": "https://huggingface.co/datasets/nvidia/Llama-Nemotron-Post-Training-Dataset"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/OpenMathInstruct-2",
+   "slug": "nvidia_openmathinstruct_2",
+   "dataset": "nvidia/OpenMathInstruct-2",
+   "config": null,
+   "split": "train_1M",
+   "topic": "math",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "generated_solution"
+   },
+   "rows": 160,
+   "available": 1000000,
+   "url": "https://huggingface.co/datasets/nvidia/OpenMathInstruct-2"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/OpenMathReasoning",
+   "slug": "nvidia_openmathreasoning",
+   "dataset": "nvidia/OpenMathReasoning",
+   "config": null,
+   "split": "cot",
+   "topic": "math",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "generated_solution"
+   },
+   "rows": 160,
+   "available": 3201061,
+   "url": "https://huggingface.co/datasets/nvidia/OpenMathReasoning"
+  },
+  {
+   "short_ok": false,
+   "key": "open-r1/OpenR1-Math-220k",
+   "slug": "open_r1_openr1_math_220k",
+   "dataset": "open-r1/OpenR1-Math-220k",
+   "config": null,
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 160,
+   "available": 93733,
+   "url": "https://huggingface.co/datasets/open-r1/OpenR1-Math-220k"
+  },
+  {
+   "short_ok": false,
+   "key": "openai/gsm8k",
+   "slug": "openai_gsm8k",
+   "dataset": "openai/gsm8k",
+   "config": "main",
+   "split": "train",
+   "topic": "math",
+   "track": 1,
+   "license": "mit",
+   "format": "gsm8k",
+   "fields": {},
+   "rows": 160,
+   "available": 7473,
+   "url": "https://huggingface.co/datasets/openai/gsm8k"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Health-Medicine",
+   "slug": "baai_industryinstruction_health_medicine",
+   "dataset": "BAAI/IndustryInstruction_Health-Medicine",
+   "config": null,
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 220,
+   "available": 348015,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Health-Medicine"
+  },
+  {
+   "short_ok": false,
+   "key": "BI55/MedText",
+   "slug": "bi55_medtext",
+   "dataset": "BI55/MedText",
+   "config": null,
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "Prompt",
+    "a": "Completion"
+   },
+   "rows": 220,
+   "available": 1412,
+   "url": "https://huggingface.co/datasets/BI55/MedText"
+  },
+  {
+   "short_ok": false,
+   "key": "FreedomIntelligence/medical-o1-reasoning-SFT",
+   "slug": "freedomintelligence_medical_o1_reasoning_sft",
+   "dataset": "FreedomIntelligence/medical-o1-reasoning-SFT",
+   "config": "en",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "Question",
+    "a": "Response"
+   },
+   "rows": 220,
+   "available": 19704,
+   "url": "https://huggingface.co/datasets/FreedomIntelligence/medical-o1-reasoning-SFT"
+  },
+  {
+   "short_ok": true,
+   "key": "GBaker/MedQA-USMLE-4-options",
+   "slug": "gbaker_medqa_usmle_4_options",
+   "dataset": "GBaker/MedQA-USMLE-4-options",
+   "config": null,
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "mc",
+   "fields": {},
+   "rows": 220,
+   "available": 10178,
+   "url": "https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options"
+  },
+  {
+   "short_ok": false,
+   "key": "Malikeh1375/medical-question-answering-datasets:chatdoctor_icliniq",
+   "slug": "malikeh1375_medical_question_answering_datasets_chatdoctor_icliniq",
+   "dataset": "Malikeh1375/medical-question-answering-datasets",
+   "config": "chatdoctor_icliniq",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 7321,
+   "url": "https://huggingface.co/datasets/Malikeh1375/medical-question-answering-datasets"
+  },
+  {
+   "short_ok": false,
+   "key": "Malikeh1375/medical-question-answering-datasets:medical_meadow_health_advice",
+   "slug": "malikeh1375_medical_question_answering_datasets_medical_meadow_health_advice",
+   "dataset": "Malikeh1375/medical-question-answering-datasets",
+   "config": "medical_meadow_health_advice",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 8676,
+   "url": "https://huggingface.co/datasets/Malikeh1375/medical-question-answering-datasets"
+  },
+  {
+   "short_ok": false,
+   "key": "Malikeh1375/medical-question-answering-datasets:medical_meadow_medical_flashcards",
+   "slug": "malikeh1375_medical_question_answering_datasets_medical_meadow_medical_flashcards",
+   "dataset": "Malikeh1375/medical-question-answering-datasets",
+   "config": "medical_meadow_medical_flashcards",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 33955,
+   "url": "https://huggingface.co/datasets/Malikeh1375/medical-question-answering-datasets"
+  },
+  {
+   "short_ok": false,
+   "key": "Malikeh1375/medical-question-answering-datasets:medical_meadow_mediqa",
+   "slug": "malikeh1375_medical_question_answering_datasets_medical_meadow_mediqa",
+   "dataset": "Malikeh1375/medical-question-answering-datasets",
+   "config": "medical_meadow_mediqa",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 2208,
+   "url": "https://huggingface.co/datasets/Malikeh1375/medical-question-answering-datasets"
+  },
+  {
+   "short_ok": false,
+   "key": "Malikeh1375/medical-question-answering-datasets:medical_meadow_pubmed_causal",
+   "slug": "malikeh1375_medical_question_answering_datasets_medical_meadow_pubmed_causal",
+   "dataset": "Malikeh1375/medical-question-answering-datasets",
+   "config": "medical_meadow_pubmed_causal",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 2446,
+   "url": "https://huggingface.co/datasets/Malikeh1375/medical-question-answering-datasets"
+  },
+  {
+   "short_ok": false,
+   "key": "Malikeh1375/medical-question-answering-datasets:medical_meadow_wikidoc",
+   "slug": "malikeh1375_medical_question_answering_datasets_medical_meadow_wikidoc",
+   "dataset": "Malikeh1375/medical-question-answering-datasets",
+   "config": "medical_meadow_wikidoc",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 10000,
+   "url": "https://huggingface.co/datasets/Malikeh1375/medical-question-answering-datasets"
+  },
+  {
+   "short_ok": false,
+   "key": "Malikeh1375/medical-question-answering-datasets:medical_meadow_wikidoc_patient_information",
+   "slug": "malikeh1375_medical_question_answering_datasets_medical_meadow_wikidoc_patient_information",
+   "dataset": "Malikeh1375/medical-question-answering-datasets",
+   "config": "medical_meadow_wikidoc_patient_information",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 5942,
+   "url": "https://huggingface.co/datasets/Malikeh1375/medical-question-answering-datasets"
+  },
+  {
+   "short_ok": true,
+   "key": "openlifescienceai/medmcqa",
+   "slug": "openlifescienceai_medmcqa",
+   "dataset": "openlifescienceai/medmcqa",
+   "config": null,
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "mc",
+   "fields": {},
+   "rows": 220,
+   "available": 182822,
+   "url": "https://huggingface.co/datasets/openlifescienceai/medmcqa"
+  },
+  {
+   "short_ok": false,
+   "key": "qiaojin/PubMedQA",
+   "slug": "qiaojin_pubmedqa",
+   "dataset": "qiaojin/PubMedQA",
+   "config": "pqa_artificial",
+   "split": "train",
+   "topic": "medicine",
+   "track": 1,
+   "license": "mit",
+   "format": "pubmedqa",
+   "fields": {},
+   "rows": 220,
+   "available": 211269,
+   "url": "https://huggingface.co/datasets/qiaojin/PubMedQA"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Aerospace",
+   "slug": "baai_industryinstruction_aerospace",
+   "dataset": "BAAI/IndustryInstruction_Aerospace",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 220,
+   "available": 119970,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Aerospace"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Technology-Research",
+   "slug": "baai_industryinstruction_technology_research",
+   "dataset": "BAAI/IndustryInstruction_Technology-Research",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 220,
+   "available": 130500,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Technology-Research"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:khanacademy",
+   "slug": "huggingfacetb_cosmopedia_khanacademy",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "khanacademy",
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 220,
+   "available": 24123,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:openstax",
+   "slug": "huggingfacetb_cosmopedia_openstax",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "openstax",
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 220,
+   "available": 126332,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "TIGER-Lab/WebInstruct-verified",
+   "slug": "tiger_lab_webinstruct_verified",
+   "dataset": "TIGER-Lab/WebInstruct-verified",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 220,
+   "available": 228736,
+   "url": "https://huggingface.co/datasets/TIGER-Lab/WebInstruct-verified"
+  },
+  {
+   "short_ok": false,
+   "key": "TIGER-Lab/WebInstructSub",
+   "slug": "tiger_lab_webinstructsub",
+   "dataset": "TIGER-Lab/WebInstructSub",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 220,
+   "available": 2335220,
+   "url": "https://huggingface.co/datasets/TIGER-Lab/WebInstructSub"
+  },
+  {
+   "short_ok": true,
+   "key": "allenai/qasc",
+   "slug": "allenai_qasc",
+   "dataset": "allenai/qasc",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "mc",
+   "fields": {},
+   "rows": 220,
+   "available": 8134,
+   "url": "https://huggingface.co/datasets/allenai/qasc"
+  },
+  {
+   "short_ok": true,
+   "key": "allenai/quartz",
+   "slug": "allenai_quartz",
+   "dataset": "allenai/quartz",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "mc",
+   "fields": {},
+   "rows": 220,
+   "available": 2696,
+   "url": "https://huggingface.co/datasets/allenai/quartz"
+  },
+  {
+   "short_ok": false,
+   "key": "gfissore/arxiv-abstracts-2021",
+   "slug": "gfissore_arxiv_abstracts_2021",
+   "dataset": "gfissore/arxiv-abstracts-2021",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "cc0-1.0",
+   "format": "title_abstract",
+   "fields": {},
+   "rows": 220,
+   "available": 1999486,
+   "url": "https://huggingface.co/datasets/gfissore/arxiv-abstracts-2021"
+  },
+  {
+   "short_ok": false,
+   "key": "jeff-vincent/astronomy-textbook-qa-context",
+   "slug": "jeff_vincent_astronomy_textbook_qa_context",
+   "dataset": "jeff-vincent/astronomy-textbook-qa-context",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer",
+    "ctx": "context"
+   },
+   "rows": 220,
+   "available": 678,
+   "url": "https://huggingface.co/datasets/jeff-vincent/astronomy-textbook-qa-context"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/Llama-Nemotron-Post-Training-Dataset:SFT/science",
+   "slug": "nvidia_llama_nemotron_post_training_dataset_sft_science",
+   "dataset": "nvidia/Llama-Nemotron-Post-Training-Dataset",
+   "config": "SFT",
+   "split": "science",
+   "topic": "science",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "nemotron",
+   "fields": {},
+   "rows": 220,
+   "available": 620660,
+   "url": "https://huggingface.co/datasets/nvidia/Llama-Nemotron-Post-Training-Dataset"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/OpenScience:OS-Q2.5-72B-10",
+   "slug": "nvidia_openscience_os_q2_5_72b_10",
+   "dataset": "nvidia/OpenScience",
+   "config": "OS-Q2.5-72B-10",
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "input",
+    "a": "output"
+   },
+   "rows": 220,
+   "available": 415848,
+   "url": "https://huggingface.co/datasets/nvidia/OpenScience"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/OpenScience:OS-Q3-235B-4",
+   "slug": "nvidia_openscience_os_q3_235b_4",
+   "dataset": "nvidia/OpenScience",
+   "config": "OS-Q3-235B-4",
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "input",
+    "a": "output"
+   },
+   "rows": 220,
+   "available": 315579,
+   "url": "https://huggingface.co/datasets/nvidia/OpenScience"
+  },
+  {
+   "short_ok": false,
+   "key": "patrickfleith/synthgenai-space-engineering-instruct-1k",
+   "slug": "patrickfleith_synthgenai_space_engineering_instruct_1k",
+   "dataset": "patrickfleith/synthgenai-space-engineering-instruct-1k",
+   "config": null,
+   "split": "train",
+   "topic": "science",
+   "track": 1,
+   "license": "apache-2.0",
+   "format": "nested_messages",
+   "fields": {
+    "msgs": "generated_entry"
+   },
+   "rows": 220,
+   "available": 1000,
+   "url": "https://huggingface.co/datasets/patrickfleith/synthgenai-space-engineering-instruct-1k"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Travel-Geography",
+   "slug": "baai_industryinstruction_travel_geography",
+   "dataset": "BAAI/IndustryInstruction_Travel-Geography",
+   "config": null,
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 260,
+   "available": 137354,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Travel-Geography"
+  },
+  {
+   "short_ok": false,
+   "key": "DannyAI/African-History-QA-Dataset",
+   "slug": "dannyai_african_history_qa_dataset",
+   "dataset": "DannyAI/African-History-QA-Dataset",
+   "config": null,
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 260,
+   "available": 2114,
+   "url": "https://huggingface.co/datasets/DannyAI/African-History-QA-Dataset"
+  },
+  {
+   "short_ok": true,
+   "key": "DebasishDhal99/geography_quiz",
+   "slug": "debasishdhal99_geography_quiz",
+   "dataset": "DebasishDhal99/geography_quiz",
+   "config": null,
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 260,
+   "available": 1000,
+   "url": "https://huggingface.co/datasets/DebasishDhal99/geography_quiz"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:stanford",
+   "slug": "huggingfacetb_cosmopedia_stanford",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "stanford",
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 260,
+   "available": 1020024,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:web_samples_v2",
+   "slug": "huggingfacetb_cosmopedia_web_samples_v2",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "web_samples_v2",
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 260,
+   "available": 10345867,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "Svngoku/Global-African-History-QA",
+   "slug": "svngoku_global_african_history_qa",
+   "dataset": "Svngoku/Global-African-History-QA",
+   "config": null,
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 260,
+   "available": 1015,
+   "url": "https://huggingface.co/datasets/Svngoku/Global-African-History-QA"
+  },
+  {
+   "short_ok": false,
+   "key": "ambrosfitz/just_history_xl_masked",
+   "slug": "ambrosfitz_just_history_xl_masked",
+   "dataset": "ambrosfitz/just_history_xl_masked",
+   "config": null,
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "cc-by-4.0",
+   "format": "fillmask",
+   "fields": {},
+   "rows": 260,
+   "available": 94054,
+   "url": "https://huggingface.co/datasets/ambrosfitz/just_history_xl_masked"
+  },
+  {
+   "short_ok": false,
+   "key": "itslenoid/comparative-mythology:gods",
+   "slug": "itslenoid_comparative_mythology_gods",
+   "dataset": "itslenoid/comparative-mythology",
+   "config": "gods",
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "myth",
+   "fields": {},
+   "rows": 260,
+   "available": 1173,
+   "url": "https://huggingface.co/datasets/itslenoid/comparative-mythology"
+  },
+  {
+   "short_ok": false,
+   "key": "itslenoid/comparative-mythology:myths",
+   "slug": "itslenoid_comparative_mythology_myths",
+   "dataset": "itslenoid/comparative-mythology",
+   "config": "myths",
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "myth",
+   "fields": {},
+   "rows": 260,
+   "available": 1166,
+   "url": "https://huggingface.co/datasets/itslenoid/comparative-mythology"
+  },
+  {
+   "short_ok": false,
+   "key": "itslenoid/political-geography:cities",
+   "slug": "itslenoid_political_geography_cities",
+   "dataset": "itslenoid/political-geography",
+   "config": "cities",
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "geo",
+   "fields": {},
+   "rows": 260,
+   "available": 1622,
+   "url": "https://huggingface.co/datasets/itslenoid/political-geography"
+  },
+  {
+   "short_ok": false,
+   "key": "itslenoid/political-geography:countries",
+   "slug": "itslenoid_political_geography_countries",
+   "dataset": "itslenoid/political-geography",
+   "config": "countries",
+   "split": "train",
+   "topic": "humanities",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "geo",
+   "fields": {},
+   "rows": 97,
+   "available": 195,
+   "url": "https://huggingface.co/datasets/itslenoid/political-geography"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:web_samples_v1",
+   "slug": "huggingfacetb_cosmopedia_web_samples_v1",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "web_samples_v1",
+   "split": "train",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 240,
+   "available": 12426348,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/smoltalk:smol-summarize",
+   "slug": "huggingfacetb_smoltalk_smol_summarize",
+   "dataset": "HuggingFaceTB/smoltalk",
+   "config": "smol-summarize",
+   "split": "train",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 240,
+   "available": 96356,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk"
+  },
+  {
+   "short_ok": false,
+   "key": "LLukas22/lfqa_preprocessed",
+   "slug": "llukas22_lfqa_preprocessed",
+   "dataset": "LLukas22/lfqa_preprocessed",
+   "config": null,
+   "split": "train",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 240,
+   "available": 226147,
+   "url": "https://huggingface.co/datasets/LLukas22/lfqa_preprocessed"
+  },
+  {
+   "short_ok": false,
+   "key": "abisee/cnn_dailymail",
+   "slug": "abisee_cnn_dailymail",
+   "dataset": "abisee/cnn_dailymail",
+   "config": "3.0.0",
+   "split": "train",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "summarize",
+   "fields": {
+    "doc": "article",
+    "sum": "highlights",
+    "what": "this news article in a few bullet points"
+   },
+   "rows": 240,
+   "available": 287113,
+   "url": "https://huggingface.co/datasets/abisee/cnn_dailymail"
+  },
+  {
+   "short_ok": true,
+   "key": "ai-safety-institute/trivia_qa_verified",
+   "slug": "ai_safety_institute_trivia_qa_verified",
+   "dataset": "ai-safety-institute/trivia_qa_verified",
+   "config": null,
+   "split": "english",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 240,
+   "available": 4170,
+   "url": "https://huggingface.co/datasets/ai-safety-institute/trivia_qa_verified"
+  },
+  {
+   "short_ok": false,
+   "key": "euirim/goodwiki",
+   "slug": "euirim_goodwiki",
+   "dataset": "euirim/goodwiki",
+   "config": null,
+   "split": "train",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "mit",
+   "format": "wiki",
+   "fields": {},
+   "rows": 240,
+   "available": 44754,
+   "url": "https://huggingface.co/datasets/euirim/goodwiki"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:open_domain_qa",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_open_domain_qa",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "open_domain_qa",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 240,
+   "available": 272370,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:rc",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_rc",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "rc",
+   "topic": "knowledge",
+   "track": 2,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 240,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "AndreasThinks/welsh-translation-instruction",
+   "slug": "andreasthinks_welsh_translation_instruction",
+   "dataset": "AndreasThinks/welsh-translation-instruction",
+   "config": null,
+   "split": "train",
+   "topic": "languages",
+   "track": 2,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 220,
+   "available": 26310,
+   "url": "https://huggingface.co/datasets/AndreasThinks/welsh-translation-instruction"
+  },
+  {
+   "short_ok": false,
+   "key": "CohereLabs/aya_dataset",
+   "slug": "coherelabs_aya_dataset",
+   "dataset": "CohereLabs/aya_dataset",
+   "config": null,
+   "split": "train",
+   "topic": "languages",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "inputs",
+    "a": "targets"
+   },
+   "rows": 220,
+   "available": 202362,
+   "url": "https://huggingface.co/datasets/CohereLabs/aya_dataset"
+  },
+  {
+   "short_ok": false,
+   "key": "Iker/Colossal-Instruction-Translation-EN-ES",
+   "slug": "iker_colossal_instruction_translation_en_es",
+   "dataset": "Iker/Colossal-Instruction-Translation-EN-ES",
+   "config": null,
+   "split": "train",
+   "topic": "languages",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "translate",
+   "fields": {
+    "a": "en",
+    "b": "es",
+    "la": "English",
+    "lb": "Spanish"
+   },
+   "rows": 220,
+   "available": 2284632,
+   "url": "https://huggingface.co/datasets/Iker/Colossal-Instruction-Translation-EN-ES"
+  },
+  {
+   "short_ok": false,
+   "key": "grammarly/coedit",
+   "slug": "grammarly_coedit",
+   "dataset": "grammarly/coedit",
+   "config": null,
+   "split": "train",
+   "topic": "languages",
+   "track": 2,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "src",
+    "a": "tgt"
+   },
+   "rows": 220,
+   "available": 69071,
+   "url": "https://huggingface.co/datasets/grammarly/coedit"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:text_modification",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_text_modification",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "text_modification",
+   "topic": "languages",
+   "track": 2,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 220,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "Akhil-Theerthala/Kuvera-PersonalFinance-V2.1",
+   "slug": "akhil_theerthala_kuvera_personalfinance_v2_1",
+   "dataset": "Akhil-Theerthala/Kuvera-PersonalFinance-V2.1",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "query",
+    "a": "response"
+   },
+   "rows": 240,
+   "available": 18846,
+   "url": "https://huggingface.co/datasets/Akhil-Theerthala/Kuvera-PersonalFinance-V2.1"
+  },
+  {
+   "short_ok": false,
+   "key": "Akhil-Theerthala/Personal-Finance-Queries",
+   "slug": "akhil_theerthala_personal_finance_queries",
+   "dataset": "Akhil-Theerthala/Personal-Finance-Queries",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "query",
+    "a": "answer"
+   },
+   "rows": 240,
+   "available": 19984,
+   "url": "https://huggingface.co/datasets/Akhil-Theerthala/Personal-Finance-Queries"
+  },
+  {
+   "short_ok": false,
+   "key": "Akhil-Theerthala/PersonalFinance_v2",
+   "slug": "akhil_theerthala_personalfinance_v2",
+   "dataset": "Akhil-Theerthala/PersonalFinance_v2",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "query",
+    "a": "response"
+   },
+   "rows": 240,
+   "available": 7036,
+   "url": "https://huggingface.co/datasets/Akhil-Theerthala/PersonalFinance_v2"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Finance-Economics",
+   "slug": "baai_industryinstruction_finance_economics",
+   "dataset": "BAAI/IndustryInstruction_Finance-Economics",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 240,
+   "available": 122090,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Finance-Economics"
+  },
+  {
+   "short_ok": false,
+   "key": "Jackrong/financial-economics-reasoning",
+   "slug": "jackrong_financial_economics_reasoning",
+   "dataset": "Jackrong/financial-economics-reasoning",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "answer"
+   },
+   "rows": 240,
+   "available": 122275,
+   "url": "https://huggingface.co/datasets/Jackrong/financial-economics-reasoning"
+  },
+  {
+   "short_ok": false,
+   "key": "Josephgflowers/Finance-Instruct-500k",
+   "slug": "josephgflowers_finance_instruct_500k",
+   "dataset": "Josephgflowers/Finance-Instruct-500k",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "user",
+    "a": "assistant",
+    "sys": "system"
+   },
+   "rows": 240,
+   "available": 518185,
+   "url": "https://huggingface.co/datasets/Josephgflowers/Finance-Instruct-500k"
+  },
+  {
+   "short_ok": false,
+   "key": "flamiinngo/personal-finance-advice-qa",
+   "slug": "flamiinngo_personal_finance_advice_qa",
+   "dataset": "flamiinngo/personal-finance-advice-qa",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 240,
+   "available": 3805,
+   "url": "https://huggingface.co/datasets/flamiinngo/personal-finance-advice-qa"
+  },
+  {
+   "short_ok": false,
+   "key": "gbharti/finance-alpaca",
+   "slug": "gbharti_finance_alpaca",
+   "dataset": "gbharti/finance-alpaca",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 240,
+   "available": 68912,
+   "url": "https://huggingface.co/datasets/gbharti/finance-alpaca"
+  },
+  {
+   "short_ok": false,
+   "key": "suehuynh/marketing-instruct-13k",
+   "slug": "suehuynh_marketing_instruct_13k",
+   "dataset": "suehuynh/marketing-instruct-13k",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "enhanced_prompt",
+    "a": "enhanced_completion"
+   },
+   "rows": 240,
+   "available": 13141,
+   "url": "https://huggingface.co/datasets/suehuynh/marketing-instruct-13k"
+  },
+  {
+   "short_ok": false,
+   "key": "sujet-ai/Sujet-Finance-Instruct-177k",
+   "slug": "sujet_ai_sujet_finance_instruct_177k",
+   "dataset": "sujet-ai/Sujet-Finance-Instruct-177k",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "sujet",
+   "fields": {},
+   "rows": 240,
+   "available": 177597,
+   "url": "https://huggingface.co/datasets/sujet-ai/Sujet-Finance-Instruct-177k"
+  },
+  {
+   "short_ok": false,
+   "key": "teknium/dataforge-economics",
+   "slug": "teknium_dataforge_economics",
+   "dataset": "teknium/dataforge-economics",
+   "config": null,
+   "split": "train",
+   "topic": "business",
+   "track": 3,
+   "license": "mit",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 240,
+   "available": 880,
+   "url": "https://huggingface.co/datasets/teknium/dataforge-economics"
+  },
+  {
+   "short_ok": false,
+   "key": "FiscalNote/billsum",
+   "slug": "fiscalnote_billsum",
+   "dataset": "FiscalNote/billsum",
+   "config": null,
+   "split": "train",
+   "topic": "government",
+   "track": 3,
+   "license": "cc0-1.0",
+   "format": "summarize",
+   "fields": {
+    "doc": "text",
+    "sum": "summary",
+    "title": "title",
+    "what": "this US congressional bill"
+   },
+   "rows": 300,
+   "available": 18949,
+   "url": "https://huggingface.co/datasets/FiscalNote/billsum"
+  },
+  {
+   "short_ok": false,
+   "key": "GSMS-B/constitution-of-india-json",
+   "slug": "gsms_b_constitution_of_india_json",
+   "dataset": "GSMS-B/constitution-of-india-json",
+   "config": "articles",
+   "split": "train",
+   "topic": "government",
+   "track": 3,
+   "license": "cc-by-4.0",
+   "format": "constitution_in",
+   "fields": {},
+   "rows": 253,
+   "available": 506,
+   "url": "https://huggingface.co/datasets/GSMS-B/constitution-of-india-json"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Law-Justice",
+   "slug": "baai_industryinstruction_law_justice",
+   "dataset": "BAAI/IndustryInstruction_Law-Justice",
+   "config": null,
+   "split": "train",
+   "topic": "law",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 300,
+   "available": 120712,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Law-Justice"
+  },
+  {
+   "short_ok": false,
+   "key": "DJLougen/us-tax-law-qa",
+   "slug": "djlougen_us_tax_law_qa",
+   "dataset": "DJLougen/us-tax-law-qa",
+   "config": null,
+   "split": "train",
+   "topic": "law",
+   "track": 3,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 300,
+   "available": 3500,
+   "url": "https://huggingface.co/datasets/DJLougen/us-tax-law-qa"
+  },
+  {
+   "short_ok": true,
+   "key": "coastalcph/lex_glue",
+   "slug": "coastalcph_lex_glue",
+   "dataset": "coastalcph/lex_glue",
+   "config": "case_hold",
+   "split": "train",
+   "topic": "law",
+   "track": 3,
+   "license": "cc-by-4.0",
+   "format": "casehold",
+   "fields": {},
+   "rows": 300,
+   "available": 45000,
+   "url": "https://huggingface.co/datasets/coastalcph/lex_glue"
+  },
+  {
+   "short_ok": false,
+   "key": "nshportun/usa-immigration-law-qa",
+   "slug": "nshportun_usa_immigration_law_qa",
+   "dataset": "nshportun/usa-immigration-law-qa",
+   "config": null,
+   "split": "train",
+   "topic": "law",
+   "track": 3,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 300,
+   "available": 16065,
+   "url": "https://huggingface.co/datasets/nshportun/usa-immigration-law-qa"
+  },
+  {
+   "short_ok": false,
+   "key": "Atum09/screenplay-dataset",
+   "slug": "atum09_screenplay_dataset",
+   "dataset": "Atum09/screenplay-dataset",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "mit",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 260,
+   "available": 945593,
+   "url": "https://huggingface.co/datasets/Atum09/screenplay-dataset"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Literature-Emotions",
+   "slug": "baai_industryinstruction_literature_emotions",
+   "dataset": "BAAI/IndustryInstruction_Literature-Emotions",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 260,
+   "available": 130183,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Literature-Emotions"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:stories",
+   "slug": "huggingfacetb_cosmopedia_stories",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "stories",
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 260,
+   "available": 4992964,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/smoltalk:smol-rewrite",
+   "slug": "huggingfacetb_smoltalk_smol_rewrite",
+   "dataset": "HuggingFaceTB/smoltalk",
+   "config": "smol-rewrite",
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 260,
+   "available": 53342,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk"
+  },
+  {
+   "short_ok": false,
+   "key": "HughXuechen/game-design-pattern-core-collection",
+   "slug": "hughxuechen_game_design_pattern_core_collection",
+   "dataset": "HughXuechen/game-design-pattern-core-collection",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "mit",
+   "format": "gamepattern",
+   "fields": {},
+   "rows": 148,
+   "available": 296,
+   "url": "https://huggingface.co/datasets/HughXuechen/game-design-pattern-core-collection"
+  },
+  {
+   "short_ok": false,
+   "key": "KrynexLabs/KrynexAI-Music-Theory-34k",
+   "slug": "krynexlabs_krynexai_music_theory_34k",
+   "dataset": "KrynexLabs/KrynexAI-Music-Theory-34k",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "cc-by-4.0",
+   "format": "problem_reasoning",
+   "fields": {},
+   "rows": 260,
+   "available": 30651,
+   "url": "https://huggingface.co/datasets/KrynexLabs/KrynexAI-Music-Theory-34k"
+  },
+  {
+   "short_ok": false,
+   "key": "PinkPixel/Story-Writing",
+   "slug": "pinkpixel_story_writing",
+   "dataset": "PinkPixel/Story-Writing",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 260,
+   "available": 1195685,
+   "url": "https://huggingface.co/datasets/PinkPixel/Story-Writing"
+  },
+  {
+   "short_ok": false,
+   "key": "ajibawa-2023/Children-Stories-Collection",
+   "slug": "ajibawa_2023_children_stories_collection",
+   "dataset": "ajibawa-2023/Children-Stories-Collection",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 260,
+   "available": 896668,
+   "url": "https://huggingface.co/datasets/ajibawa-2023/Children-Stories-Collection"
+  },
+  {
+   "short_ok": false,
+   "key": "ajibawa-2023/General-Stories-Collection",
+   "slug": "ajibawa_2023_general_stories_collection",
+   "dataset": "ajibawa-2023/General-Stories-Collection",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 260,
+   "available": 1293468,
+   "url": "https://huggingface.co/datasets/ajibawa-2023/General-Stories-Collection"
+  },
+  {
+   "short_ok": false,
+   "key": "checkai/instruction-poems",
+   "slug": "checkai_instruction_poems",
+   "dataset": "checkai/instruction-poems",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "INSTRUCTION",
+    "a": "RESPONSE"
+   },
+   "rows": 260,
+   "available": 13854,
+   "url": "https://huggingface.co/datasets/checkai/instruction-poems"
+  },
+  {
+   "short_ok": false,
+   "key": "euclaise/writingprompts",
+   "slug": "euclaise_writingprompts",
+   "dataset": "euclaise/writingprompts",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "story",
+    "strip_wp": true
+   },
+   "rows": 260,
+   "available": 272600,
+   "url": "https://huggingface.co/datasets/euclaise/writingprompts"
+  },
+  {
+   "short_ok": false,
+   "key": "jondurbin/gutenberg-dpo-v0.1",
+   "slug": "jondurbin_gutenberg_dpo_v0_1",
+   "dataset": "jondurbin/gutenberg-dpo-v0.1",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "chosen"
+   },
+   "rows": 260,
+   "available": 918,
+   "url": "https://huggingface.co/datasets/jondurbin/gutenberg-dpo-v0.1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:creative_content",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_creative_content",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "creative_content",
+   "topic": "creative",
+   "track": 4,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 260,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "stindardlogic/creative-writing-sft-50k",
+   "slug": "stindardlogic_creative_writing_sft_50k",
+   "dataset": "stindardlogic/creative-writing-sft-50k",
+   "config": null,
+   "split": "train",
+   "topic": "creative",
+   "track": 4,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 260,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/stindardlogic/creative-writing-sft-50k"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Automobiles",
+   "slug": "baai_industryinstruction_automobiles",
+   "dataset": "BAAI/IndustryInstruction_Automobiles",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 260,
+   "available": 126707,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Automobiles"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Hospitality-Catering",
+   "slug": "baai_industryinstruction_hospitality_catering",
+   "dataset": "BAAI/IndustryInstruction_Hospitality-Catering",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 260,
+   "available": 116393,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Hospitality-Catering"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Transportation",
+   "slug": "baai_industryinstruction_transportation",
+   "dataset": "BAAI/IndustryInstruction_Transportation",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 260,
+   "available": 126328,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Transportation"
+  },
+  {
+   "short_ok": false,
+   "key": "Estwld/empathetic_dialogues_llm",
+   "slug": "estwld_empathetic_dialogues_llm",
+   "dataset": "Estwld/empathetic_dialogues_llm",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 260,
+   "available": 19533,
+   "url": "https://huggingface.co/datasets/Estwld/empathetic_dialogues_llm"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceH4/helpful-instructions",
+   "slug": "huggingfaceh4_helpful_instructions",
+   "dataset": "HuggingFaceH4/helpful-instructions",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "demonstration"
+   },
+   "rows": 260,
+   "available": 147706,
+   "url": "https://huggingface.co/datasets/HuggingFaceH4/helpful-instructions"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia:wikihow",
+   "slug": "huggingfacetb_cosmopedia_wikihow",
+   "dataset": "HuggingFaceTB/cosmopedia",
+   "config": "wikihow",
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 260,
+   "available": 179191,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/everyday-conversations-llama3.1-2k",
+   "slug": "huggingfacetb_everyday_conversations_llama3_1_2k",
+   "dataset": "HuggingFaceTB/everyday-conversations-llama3.1-2k",
+   "config": null,
+   "split": "train_sft",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 260,
+   "available": 2260,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/prosocial-dialog",
+   "slug": "allenai_prosocial_dialog",
+   "dataset": "allenai/prosocial-dialog",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "context",
+    "a": "response"
+   },
+   "rows": 260,
+   "available": 120236,
+   "url": "https://huggingface.co/datasets/allenai/prosocial-dialog"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/tulu-3-sft-personas-instruction-following",
+   "slug": "allenai_tulu_3_sft_personas_instruction_following",
+   "dataset": "allenai/tulu-3-sft-personas-instruction-following",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "odc-by",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 260,
+   "available": 29980,
+   "url": "https://huggingface.co/datasets/allenai/tulu-3-sft-personas-instruction-following"
+  },
+  {
+   "short_ok": false,
+   "key": "dipenbhuva/home-diy-repair-qa",
+   "slug": "dipenbhuva_home_diy_repair_qa",
+   "dataset": "dipenbhuva/home-diy-repair-qa",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer"
+   },
+   "rows": 260,
+   "available": 4000,
+   "url": "https://huggingface.co/datasets/dipenbhuva/home-diy-repair-qa"
+  },
+  {
+   "short_ok": false,
+   "key": "google/Synthetic-Persona-Chat",
+   "slug": "google_synthetic_persona_chat",
+   "dataset": "google/Synthetic-Persona-Chat",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "persona_chat",
+   "fields": {},
+   "rows": 260,
+   "available": 8938,
+   "url": "https://huggingface.co/datasets/google/Synthetic-Persona-Chat"
+  },
+  {
+   "short_ok": false,
+   "key": "ktiyab/cooking-knowledge-basics",
+   "slug": "ktiyab_cooking_knowledge_basics",
+   "dataset": "ktiyab/cooking-knowledge-basics",
+   "config": null,
+   "split": "train",
+   "topic": "everyday",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "response"
+   },
+   "rows": 260,
+   "available": 5647,
+   "url": "https://huggingface.co/datasets/ktiyab/cooking-knowledge-basics"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceH4/ultrachat_200k",
+   "slug": "huggingfaceh4_ultrachat_200k",
+   "dataset": "HuggingFaceH4/ultrachat_200k",
+   "config": null,
+   "split": "train_sft",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 207865,
+   "url": "https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceH4/ultrafeedback_binarized",
+   "slug": "huggingfaceh4_ultrafeedback_binarized",
+   "dataset": "HuggingFaceH4/ultrafeedback_binarized",
+   "config": null,
+   "split": "train_sft",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 61135,
+   "url": "https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/smol-smoltalk",
+   "slug": "huggingfacetb_smol_smoltalk",
+   "dataset": "HuggingFaceTB/smol-smoltalk",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 460341,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/smoltalk:everyday-conversations",
+   "slug": "huggingfacetb_smoltalk_everyday_conversations",
+   "dataset": "HuggingFaceTB/smoltalk",
+   "config": "everyday-conversations",
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 2260,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/smoltalk:smol-constraints",
+   "slug": "huggingfacetb_smoltalk_smol_constraints",
+   "dataset": "HuggingFaceTB/smoltalk",
+   "config": "smol-constraints",
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 34424,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/smoltalk:smol-magpie-ultra",
+   "slug": "huggingfacetb_smoltalk_smol_magpie_ultra",
+   "dataset": "HuggingFaceTB/smoltalk",
+   "config": "smol-magpie-ultra",
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 409537,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk"
+  },
+  {
+   "short_ok": false,
+   "key": "LDJnr/Capybara",
+   "slug": "ldjnr_capybara",
+   "dataset": "LDJnr/Capybara",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "turns",
+   "fields": {
+    "msgs": "conversation",
+    "u": "input",
+    "a": "output"
+   },
+   "rows": 200,
+   "available": 16006,
+   "url": "https://huggingface.co/datasets/LDJnr/Capybara"
+  },
+  {
+   "short_ok": false,
+   "key": "LDJnr/Pure-Dove",
+   "slug": "ldjnr_pure_dove",
+   "dataset": "LDJnr/Pure-Dove",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "turns",
+   "fields": {
+    "msgs": "conversation",
+    "u": "input",
+    "a": "output"
+   },
+   "rows": 200,
+   "available": 3857,
+   "url": "https://huggingface.co/datasets/LDJnr/Pure-Dove"
+  },
+  {
+   "short_ok": false,
+   "key": "Locutusque/OpenCerebrum-SFT",
+   "slug": "locutusque_opencerebrum_sft",
+   "dataset": "Locutusque/OpenCerebrum-SFT",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 1304030,
+   "url": "https://huggingface.co/datasets/Locutusque/OpenCerebrum-SFT"
+  },
+  {
+   "short_ok": false,
+   "key": "Locutusque/hercules-v5.0",
+   "slug": "locutusque_hercules_v5_0",
+   "dataset": "Locutusque/hercules-v5.0",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 1581885,
+   "url": "https://huggingface.co/datasets/Locutusque/hercules-v5.0"
+  },
+  {
+   "short_ok": false,
+   "key": "Open-Orca/FLAN",
+   "slug": "open_orca_flan",
+   "dataset": "Open-Orca/FLAN",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "inputs",
+    "a": "targets"
+   },
+   "rows": 200,
+   "available": 377759274,
+   "url": "https://huggingface.co/datasets/Open-Orca/FLAN"
+  },
+  {
+   "short_ok": false,
+   "key": "Open-Orca/SlimOrca",
+   "slug": "open_orca_slimorca",
+   "dataset": "Open-Orca/SlimOrca",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 517982,
+   "url": "https://huggingface.co/datasets/Open-Orca/SlimOrca"
+  },
+  {
+   "short_ok": false,
+   "key": "WizardLMTeam/WizardLM_evol_instruct_70k",
+   "slug": "wizardlmteam_wizardlm_evol_instruct_70k",
+   "dataset": "WizardLMTeam/WizardLM_evol_instruct_70k",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output"
+   },
+   "rows": 200,
+   "available": 70000,
+   "url": "https://huggingface.co/datasets/WizardLMTeam/WizardLM_evol_instruct_70k"
+  },
+  {
+   "short_ok": false,
+   "key": "WizardLMTeam/WizardLM_evol_instruct_V2_196k",
+   "slug": "wizardlmteam_wizardlm_evol_instruct_v2_196k",
+   "dataset": "WizardLMTeam/WizardLM_evol_instruct_V2_196k",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 143000,
+   "url": "https://huggingface.co/datasets/WizardLMTeam/WizardLM_evol_instruct_V2_196k"
+  },
+  {
+   "short_ok": false,
+   "key": "akoksal/LongForm",
+   "slug": "akoksal_longform",
+   "dataset": "akoksal/LongForm",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "input",
+    "a": "output"
+   },
+   "rows": 200,
+   "available": 23652,
+   "url": "https://huggingface.co/datasets/akoksal/LongForm"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/tulu-3-sft-mixture",
+   "slug": "allenai_tulu_3_sft_mixture",
+   "dataset": "allenai/tulu-3-sft-mixture",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "odc-by",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 939343,
+   "url": "https://huggingface.co/datasets/allenai/tulu-3-sft-mixture"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/tulu-v2-sft-mixture",
+   "slug": "allenai_tulu_v2_sft_mixture",
+   "dataset": "allenai/tulu-v2-sft-mixture",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "odc-by",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 326154,
+   "url": "https://huggingface.co/datasets/allenai/tulu-v2-sft-mixture"
+  },
+  {
+   "short_ok": false,
+   "key": "arcee-ai/The-Tome",
+   "slug": "arcee_ai_the_tome",
+   "dataset": "arcee-ai/The-Tome",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 1752473,
+   "url": "https://huggingface.co/datasets/arcee-ai/The-Tome"
+  },
+  {
+   "short_ok": false,
+   "key": "argilla/ultrafeedback-binarized-preferences-cleaned",
+   "slug": "argilla_ultrafeedback_binarized_preferences_cleaned",
+   "dataset": "argilla/ultrafeedback-binarized-preferences-cleaned",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "chosen",
+   "fields": {
+    "msgs": "chosen"
+   },
+   "rows": 200,
+   "available": 60917,
+   "url": "https://huggingface.co/datasets/argilla/ultrafeedback-binarized-preferences-cleaned"
+  },
+  {
+   "short_ok": false,
+   "key": "llm-wizard/alpaca-gpt4-data",
+   "slug": "llm_wizard_alpaca_gpt4_data",
+   "dataset": "llm-wizard/alpaca-gpt4-data",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 200,
+   "available": 52002,
+   "url": "https://huggingface.co/datasets/llm-wizard/alpaca-gpt4-data"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:follow_up",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_follow_up",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "follow_up",
+   "topic": "general",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 99054,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:fs_cot_flow",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_fs_cot_flow",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "fs_cot_flow",
+   "topic": "general",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 25000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:mcq",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_mcq",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "mcq",
+   "topic": "general",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 99986,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:rag",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_rag",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "rag",
+   "topic": "general",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:struct2text_flow",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_struct2text_flow",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "struct2text_flow",
+   "topic": "general",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:text_classification",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_text_classification",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "text_classification",
+   "topic": "general",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:text_extraction",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_text_extraction",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "text_extraction",
+   "topic": "general",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "mlabonne/orpo-dpo-mix-40k",
+   "slug": "mlabonne_orpo_dpo_mix_40k",
+   "dataset": "mlabonne/orpo-dpo-mix-40k",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "chosen",
+   "fields": {
+    "msgs": "chosen"
+   },
+   "rows": 200,
+   "available": 44245,
+   "url": "https://huggingface.co/datasets/mlabonne/orpo-dpo-mix-40k"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/Daring-Anteater",
+   "slug": "nvidia_daring_anteater",
+   "dataset": "nvidia/Daring-Anteater",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 99532,
+   "url": "https://huggingface.co/datasets/nvidia/Daring-Anteater"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/HelpSteer2",
+   "slug": "nvidia_helpsteer2",
+   "dataset": "nvidia/HelpSteer2",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "response",
+    "min": {
+     "helpfulness": 3,
+     "correctness": 3
+    }
+   },
+   "rows": 200,
+   "available": 20324,
+   "url": "https://huggingface.co/datasets/nvidia/HelpSteer2"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/Llama-Nemotron-Post-Training-Dataset:SFT/chat",
+   "slug": "nvidia_llama_nemotron_post_training_dataset_sft_chat",
+   "dataset": "nvidia/Llama-Nemotron-Post-Training-Dataset",
+   "config": "SFT",
+   "split": "chat",
+   "topic": "general",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "nemotron",
+   "fields": {},
+   "rows": 200,
+   "available": 39792,
+   "url": "https://huggingface.co/datasets/nvidia/Llama-Nemotron-Post-Training-Dataset"
+  },
+  {
+   "short_ok": false,
+   "key": "teknium/GPTeacher-General-Instruct",
+   "slug": "teknium_gpteacher_general_instruct",
+   "dataset": "teknium/GPTeacher-General-Instruct",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "response",
+    "inp": "input"
+   },
+   "rows": 200,
+   "available": 89260,
+   "url": "https://huggingface.co/datasets/teknium/GPTeacher-General-Instruct"
+  },
+  {
+   "short_ok": false,
+   "key": "totally-not-an-llm/EverythingLM-data-V3",
+   "slug": "totally_not_an_llm_everythinglm_data_v3",
+   "dataset": "totally-not-an-llm/EverythingLM-data-V3",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 200,
+   "available": 1073,
+   "url": "https://huggingface.co/datasets/totally-not-an-llm/EverythingLM-data-V3"
+  },
+  {
+   "short_ok": false,
+   "key": "yahma/alpaca-cleaned",
+   "slug": "yahma_alpaca_cleaned",
+   "dataset": "yahma/alpaca-cleaned",
+   "config": null,
+   "split": "train",
+   "topic": "general",
+   "track": 5,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 200,
+   "available": 51760,
+   "url": "https://huggingface.co/datasets/yahma/alpaca-cleaned"
+  },
+  {
+   "short_ok": true,
+   "key": "ChilleD/StrategyQA",
+   "slug": "chilled_strategyqa",
+   "dataset": "ChilleD/StrategyQA",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "mit",
+   "format": "strategyqa",
+   "fields": {},
+   "rows": 200,
+   "available": 1603,
+   "url": "https://huggingface.co/datasets/ChilleD/StrategyQA"
+  },
+  {
+   "short_ok": false,
+   "key": "KingNish/reasoning-base-20k",
+   "slug": "kingnish_reasoning_base_20k",
+   "dataset": "KingNish/reasoning-base-20k",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 19944,
+   "url": "https://huggingface.co/datasets/KingNish/reasoning-base-20k"
+  },
+  {
+   "short_ok": false,
+   "key": "O1-OPEN/OpenO1-SFT",
+   "slug": "o1_open_openo1_sft",
+   "dataset": "O1-OPEN/OpenO1-SFT",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output"
+   },
+   "rows": 200,
+   "available": 77685,
+   "url": "https://huggingface.co/datasets/O1-OPEN/OpenO1-SFT"
+  },
+  {
+   "short_ok": false,
+   "key": "PrimeIntellect/SYNTHETIC-1-SFT-Data",
+   "slug": "primeintellect_synthetic_1_sft_data",
+   "dataset": "PrimeIntellect/SYNTHETIC-1-SFT-Data",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 894086,
+   "url": "https://huggingface.co/datasets/PrimeIntellect/SYNTHETIC-1-SFT-Data"
+  },
+  {
+   "short_ok": false,
+   "key": "bespokelabs/Bespoke-Stratos-17k",
+   "slug": "bespokelabs_bespoke_stratos_17k",
+   "dataset": "bespokelabs/Bespoke-Stratos-17k",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 16710,
+   "url": "https://huggingface.co/datasets/bespokelabs/Bespoke-Stratos-17k"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:analytical_reasoning",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_analytical_reasoning",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "analytical_reasoning",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 25000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:brain_teaser",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_brain_teaser",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "brain_teaser",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 50000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:fermi",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_fermi",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "fermi",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 200,
+   "available": 25000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "open-thoughts/OpenThoughts-114k",
+   "slug": "open_thoughts_openthoughts_114k",
+   "dataset": "open-thoughts/OpenThoughts-114k",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 113957,
+   "url": "https://huggingface.co/datasets/open-thoughts/OpenThoughts-114k"
+  },
+  {
+   "short_ok": false,
+   "key": "open-thoughts/OpenThoughts2-1M",
+   "slug": "open_thoughts_openthoughts2_1m",
+   "dataset": "open-thoughts/OpenThoughts2-1M",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 200,
+   "available": 1143205,
+   "url": "https://huggingface.co/datasets/open-thoughts/OpenThoughts2-1M"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:analogical_similarity",
+   "slug": "tasksource_bigbench_analogical_similarity",
+   "dataset": "tasksource/bigbench",
+   "config": "analogical_similarity",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 129,
+   "available": 259,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:causal_judgment",
+   "slug": "tasksource_bigbench_causal_judgment",
+   "dataset": "tasksource/bigbench",
+   "config": "causal_judgment",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 76,
+   "available": 152,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:common_morpheme",
+   "slug": "tasksource_bigbench_common_morpheme",
+   "dataset": "tasksource/bigbench",
+   "config": "common_morpheme",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 20,
+   "available": 34,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:conceptual_combinations",
+   "slug": "tasksource_bigbench_conceptual_combinations",
+   "dataset": "tasksource/bigbench",
+   "config": "conceptual_combinations",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 42,
+   "available": 84,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:date_understanding",
+   "slug": "tasksource_bigbench_date_understanding",
+   "dataset": "tasksource/bigbench",
+   "config": "date_understanding",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 148,
+   "available": 296,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:disambiguation_qa",
+   "slug": "tasksource_bigbench_disambiguation_qa",
+   "dataset": "tasksource/bigbench",
+   "config": "disambiguation_qa",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 103,
+   "available": 207,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:english_proverbs",
+   "slug": "tasksource_bigbench_english_proverbs",
+   "dataset": "tasksource/bigbench",
+   "config": "english_proverbs",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 20,
+   "available": 18,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:epistemic_reasoning",
+   "slug": "tasksource_bigbench_epistemic_reasoning",
+   "dataset": "tasksource/bigbench",
+   "config": "epistemic_reasoning",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 1600,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:figure_of_speech_detection",
+   "slug": "tasksource_bigbench_figure_of_speech_detection",
+   "dataset": "tasksource/bigbench",
+   "config": "figure_of_speech_detection",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 21,
+   "available": 43,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:general_knowledge",
+   "slug": "tasksource_bigbench_general_knowledge",
+   "dataset": "tasksource/bigbench",
+   "config": "general_knowledge",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 27,
+   "available": 54,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:hindu_knowledge",
+   "slug": "tasksource_bigbench_hindu_knowledge",
+   "dataset": "tasksource/bigbench",
+   "config": "hindu_knowledge",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 70,
+   "available": 140,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:human_organs_senses",
+   "slug": "tasksource_bigbench_human_organs_senses",
+   "dataset": "tasksource/bigbench",
+   "config": "human_organs_senses",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 20,
+   "available": 26,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:implicatures",
+   "slug": "tasksource_bigbench_implicatures",
+   "dataset": "tasksource/bigbench",
+   "config": "implicatures",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 197,
+   "available": 394,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:known_unknowns",
+   "slug": "tasksource_bigbench_known_unknowns",
+   "dataset": "tasksource/bigbench",
+   "config": "known_unknowns",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 20,
+   "available": 30,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:logical_deduction",
+   "slug": "tasksource_bigbench_logical_deduction",
+   "dataset": "tasksource/bigbench",
+   "config": "logical_deduction",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 1200,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:logical_fallacy_detection",
+   "slug": "tasksource_bigbench_logical_fallacy_detection",
+   "dataset": "tasksource/bigbench",
+   "config": "logical_fallacy_detection",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 2240,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:metaphor_understanding",
+   "slug": "tasksource_bigbench_metaphor_understanding",
+   "dataset": "tasksource/bigbench",
+   "config": "metaphor_understanding",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 94,
+   "available": 188,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:misconceptions",
+   "slug": "tasksource_bigbench_misconceptions",
+   "dataset": "tasksource/bigbench",
+   "config": "misconceptions",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 88,
+   "available": 176,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:moral_permissibility",
+   "slug": "tasksource_bigbench_moral_permissibility",
+   "dataset": "tasksource/bigbench",
+   "config": "moral_permissibility",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 137,
+   "available": 274,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:navigate",
+   "slug": "tasksource_bigbench_navigate",
+   "dataset": "tasksource/bigbench",
+   "config": "navigate",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 800,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:object_counting",
+   "slug": "tasksource_bigbench_object_counting",
+   "dataset": "tasksource/bigbench",
+   "config": "object_counting",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 800,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:periodic_elements",
+   "slug": "tasksource_bigbench_periodic_elements",
+   "dataset": "tasksource/bigbench",
+   "config": "periodic_elements",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 524,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:physics",
+   "slug": "tasksource_bigbench_physics",
+   "dataset": "tasksource/bigbench",
+   "config": "physics",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 92,
+   "available": 184,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:riddle_sense",
+   "slug": "tasksource_bigbench_riddle_sense",
+   "dataset": "tasksource/bigbench",
+   "config": "riddle_sense",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 20,
+   "available": 33,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:social_iqa",
+   "slug": "tasksource_bigbench_social_iqa",
+   "dataset": "tasksource/bigbench",
+   "config": "social_iqa",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 1548,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:sports_understanding",
+   "slug": "tasksource_bigbench_sports_understanding",
+   "dataset": "tasksource/bigbench",
+   "config": "sports_understanding",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 789,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:temporal_sequences",
+   "slug": "tasksource_bigbench_temporal_sequences",
+   "dataset": "tasksource/bigbench",
+   "config": "temporal_sequences",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 800,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:timedial",
+   "slug": "tasksource_bigbench_timedial",
+   "dataset": "tasksource/bigbench",
+   "config": "timedial",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 2040,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:understanding_fables",
+   "slug": "tasksource_bigbench_understanding_fables",
+   "dataset": "tasksource/bigbench",
+   "config": "understanding_fables",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 76,
+   "available": 152,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tasksource/bigbench:unit_conversion",
+   "slug": "tasksource_bigbench_unit_conversion",
+   "dataset": "tasksource/bigbench",
+   "config": "unit_conversion",
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "bigbench",
+   "fields": {},
+   "rows": 200,
+   "available": 19151,
+   "url": "https://huggingface.co/datasets/tasksource/bigbench"
+  },
+  {
+   "short_ok": true,
+   "key": "tau/commonsense_qa",
+   "slug": "tau_commonsense_qa",
+   "dataset": "tau/commonsense_qa",
+   "config": null,
+   "split": "train",
+   "topic": "reasoning",
+   "track": 5,
+   "license": "mit",
+   "format": "mc",
+   "fields": {},
+   "rows": 200,
+   "available": 9741,
+   "url": "https://huggingface.co/datasets/tau/commonsense_qa"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Subject-Education",
+   "slug": "baai_industryinstruction_subject_education",
+   "dataset": "BAAI/IndustryInstruction_Subject-Education",
+   "config": null,
+   "split": "train",
+   "topic": "textbook",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 220,
+   "available": 357048,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Subject-Education"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/cosmopedia-100k",
+   "slug": "huggingfacetb_cosmopedia_100k",
+   "dataset": "HuggingFaceTB/cosmopedia-100k",
+   "config": null,
+   "split": "train",
+   "topic": "textbook",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 220,
+   "available": 100000,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/cosmopedia-100k"
+  },
+  {
+   "short_ok": false,
+   "key": "ajibawa-2023/Education-College-Students",
+   "slug": "ajibawa_2023_education_college_students",
+   "dataset": "ajibawa-2023/Education-College-Students",
+   "config": null,
+   "split": "train",
+   "topic": "textbook",
+   "track": 5,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "prompt",
+    "a": "text"
+   },
+   "rows": 220,
+   "available": 254243,
+   "url": "https://huggingface.co/datasets/ajibawa-2023/Education-College-Students"
+  },
+  {
+   "short_ok": false,
+   "key": "BAAI/IndustryInstruction_Artificial-Intelligence",
+   "slug": "baai_industryinstruction_artificial_intelligence",
+   "dataset": "BAAI/IndustryInstruction_Artificial-Intelligence",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations",
+    "where": {
+     "lang": [
+      "en"
+     ]
+    }
+   },
+   "rows": 180,
+   "available": 110613,
+   "url": "https://huggingface.co/datasets/BAAI/IndustryInstruction_Artificial-Intelligence"
+  },
+  {
+   "short_ok": false,
+   "key": "Clinton/Text-to-sql-v1",
+   "slug": "clinton_text_to_sql_v1",
+   "dataset": "Clinton/Text-to-sql-v1",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "response",
+    "inp": "input"
+   },
+   "rows": 180,
+   "available": 262208,
+   "url": "https://huggingface.co/datasets/Clinton/Text-to-sql-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "CyberNative/Code_Vulnerability_Security_DPO",
+   "slug": "cybernative_code_vulnerability_security_dpo",
+   "dataset": "CyberNative/Code_Vulnerability_Security_DPO",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "chosen",
+    "sys": "system"
+   },
+   "rows": 180,
+   "available": 4656,
+   "url": "https://huggingface.co/datasets/CyberNative/Code_Vulnerability_Security_DPO"
+  },
+  {
+   "short_ok": false,
+   "key": "HuggingFaceTB/smoltalk:self-oss-instruct",
+   "slug": "huggingfacetb_smoltalk_self_oss_instruct",
+   "dataset": "HuggingFaceTB/smoltalk",
+   "config": "self-oss-instruct",
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 180,
+   "available": 48127,
+   "url": "https://huggingface.co/datasets/HuggingFaceTB/smoltalk"
+  },
+  {
+   "short_ok": false,
+   "key": "TokenBender/code_instructions_122k_alpaca_style",
+   "slug": "tokenbender_code_instructions_122k_alpaca_style",
+   "dataset": "TokenBender/code_instructions_122k_alpaca_style",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 180,
+   "available": 121959,
+   "url": "https://huggingface.co/datasets/TokenBender/code_instructions_122k_alpaca_style"
+  },
+  {
+   "short_ok": false,
+   "key": "Vezora/Tested-143k-Python-Alpaca",
+   "slug": "vezora_tested_143k_python_alpaca",
+   "dataset": "Vezora/Tested-143k-Python-Alpaca",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 180,
+   "available": 143327,
+   "url": "https://huggingface.co/datasets/Vezora/Tested-143k-Python-Alpaca"
+  },
+  {
+   "short_ok": false,
+   "key": "ajibawa-2023/Code-290k-ShareGPT",
+   "slug": "ajibawa_2023_code_290k_sharegpt",
+   "dataset": "ajibawa-2023/Code-290k-ShareGPT",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "sharegpt",
+   "fields": {
+    "msgs": "conversations"
+   },
+   "rows": 180,
+   "available": 289094,
+   "url": "https://huggingface.co/datasets/ajibawa-2023/Code-290k-ShareGPT"
+  },
+  {
+   "short_ok": false,
+   "key": "allenai/tulu-3-sft-personas-code",
+   "slug": "allenai_tulu_3_sft_personas_code",
+   "dataset": "allenai/tulu-3-sft-personas-code",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "odc-by",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 180,
+   "available": 34999,
+   "url": "https://huggingface.co/datasets/allenai/tulu-3-sft-personas-code"
+  },
+  {
+   "short_ok": false,
+   "key": "b-mc2/sql-create-context",
+   "slug": "b_mc2_sql_create_context",
+   "dataset": "b-mc2/sql-create-context",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "question",
+    "a": "answer",
+    "ctx": "context"
+   },
+   "rows": 180,
+   "available": 78577,
+   "url": "https://huggingface.co/datasets/b-mc2/sql-create-context"
+  },
+  {
+   "short_ok": false,
+   "key": "bigcode/self-oss-instruct-sc2-exec-filter-50k",
+   "slug": "bigcode_self_oss_instruct_sc2_exec_filter_50k",
+   "dataset": "bigcode/self-oss-instruct-sc2-exec-filter-50k",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "odc-by",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "response"
+   },
+   "rows": 180,
+   "available": 50661,
+   "url": "https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k"
+  },
+  {
+   "short_ok": false,
+   "key": "gretelai/synthetic_text_to_sql",
+   "slug": "gretelai_synthetic_text_to_sql",
+   "dataset": "gretelai/synthetic_text_to_sql",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "sql_gretel",
+   "fields": {},
+   "rows": 180,
+   "available": 100000,
+   "url": "https://huggingface.co/datasets/gretelai/synthetic_text_to_sql"
+  },
+  {
+   "short_ok": false,
+   "key": "ise-uiuc/Magicoder-Evol-Instruct-110K",
+   "slug": "ise_uiuc_magicoder_evol_instruct_110k",
+   "dataset": "ise-uiuc/Magicoder-Evol-Instruct-110K",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "response"
+   },
+   "rows": 180,
+   "available": 111183,
+   "url": "https://huggingface.co/datasets/ise-uiuc/Magicoder-Evol-Instruct-110K"
+  },
+  {
+   "short_ok": false,
+   "key": "ise-uiuc/Magicoder-OSS-Instruct-75K",
+   "slug": "ise_uiuc_magicoder_oss_instruct_75k",
+   "dataset": "ise-uiuc/Magicoder-OSS-Instruct-75K",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "mit",
+   "format": "pair",
+   "fields": {
+    "u": "problem",
+    "a": "solution"
+   },
+   "rows": 180,
+   "available": 75197,
+   "url": "https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K"
+  },
+  {
+   "short_ok": false,
+   "key": "m-a-p/Code-Feedback",
+   "slug": "m_a_p_code_feedback",
+   "dataset": "m-a-p/Code-Feedback",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 180,
+   "available": 66383,
+   "url": "https://huggingface.co/datasets/m-a-p/Code-Feedback"
+  },
+  {
+   "short_ok": false,
+   "key": "m-a-p/CodeFeedback-Filtered-Instruction",
+   "slug": "m_a_p_codefeedback_filtered_instruction",
+   "dataset": "m-a-p/CodeFeedback-Filtered-Instruction",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "query",
+    "a": "answer"
+   },
+   "rows": 180,
+   "available": 156526,
+   "url": "https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction"
+  },
+  {
+   "short_ok": false,
+   "key": "microsoft/orca-agentinstruct-1M-v1:code_",
+   "slug": "microsoft_orca_agentinstruct_1m_v1_code",
+   "dataset": "microsoft/orca-agentinstruct-1M-v1",
+   "config": null,
+   "split": "code_",
+   "topic": "code",
+   "track": 0,
+   "license": "cdla-permissive-2.0",
+   "format": "json_messages",
+   "fields": {
+    "msgs": "messages"
+   },
+   "rows": 180,
+   "available": 100000,
+   "url": "https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/Llama-Nemotron-Post-Training-Dataset:SFT/code",
+   "slug": "nvidia_llama_nemotron_post_training_dataset_sft_code",
+   "dataset": "nvidia/Llama-Nemotron-Post-Training-Dataset",
+   "config": "SFT",
+   "split": "code",
+   "topic": "code",
+   "track": 0,
+   "license": "cc-by-4.0",
+   "format": "nemotron",
+   "fields": {},
+   "rows": 180,
+   "available": 104597,
+   "url": "https://huggingface.co/datasets/nvidia/Llama-Nemotron-Post-Training-Dataset"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/OpenCodeInstruct",
+   "slug": "nvidia_opencodeinstruct",
+   "dataset": "nvidia/OpenCodeInstruct",
+   "config": "train",
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "input",
+    "a": "output",
+    "min_float": {
+     "average_test_score": 0.8
+    }
+   },
+   "rows": 180,
+   "available": 5000000,
+   "url": "https://huggingface.co/datasets/nvidia/OpenCodeInstruct"
+  },
+  {
+   "short_ok": false,
+   "key": "nvidia/OpenCodeReasoning",
+   "slug": "nvidia_opencodereasoning",
+   "dataset": "nvidia/OpenCodeReasoning",
+   "config": "split_0",
+   "split": "split_0",
+   "topic": "code",
+   "track": 0,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "input",
+    "a": "output"
+   },
+   "rows": 180,
+   "available": 567850,
+   "url": "https://huggingface.co/datasets/nvidia/OpenCodeReasoning"
+  },
+  {
+   "short_ok": false,
+   "key": "sahil2801/CodeAlpaca-20k",
+   "slug": "sahil2801_codealpaca_20k",
+   "dataset": "sahil2801/CodeAlpaca-20k",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "cc-by-4.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output",
+    "inp": "input"
+   },
+   "rows": 180,
+   "available": 20022,
+   "url": "https://huggingface.co/datasets/sahil2801/CodeAlpaca-20k"
+  },
+  {
+   "short_ok": false,
+   "key": "theblackcat102/evol-codealpaca-v1",
+   "slug": "theblackcat102_evol_codealpaca_v1",
+   "dataset": "theblackcat102/evol-codealpaca-v1",
+   "config": null,
+   "split": "train",
+   "topic": "code",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "pair",
+   "fields": {
+    "u": "instruction",
+    "a": "output"
+   },
+   "rows": 180,
+   "available": 111272,
+   "url": "https://huggingface.co/datasets/theblackcat102/evol-codealpaca-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "MadeAgents/xlam-irrelevance-7.5k",
+   "slug": "madeagents_xlam_irrelevance_7_5k",
+   "dataset": "MadeAgents/xlam-irrelevance-7.5k",
+   "config": null,
+   "split": "train",
+   "topic": "tools",
+   "track": 0,
+   "license": "cc-by-4.0",
+   "format": "apigen",
+   "fields": {},
+   "rows": 300,
+   "available": 7500,
+   "url": "https://huggingface.co/datasets/MadeAgents/xlam-irrelevance-7.5k"
+  },
+  {
+   "short_ok": false,
+   "key": "NousResearch/hermes-function-calling-v1",
+   "slug": "nousresearch_hermes_function_calling_v1",
+   "dataset": "NousResearch/hermes-function-calling-v1",
+   "config": "func_calling_singleturn",
+   "split": "train",
+   "topic": "tools",
+   "track": 0,
+   "license": "apache-2.0",
+   "format": "hermes",
+   "fields": {},
+   "rows": 300,
+   "available": 1893,
+   "url": "https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1"
+  },
+  {
+   "short_ok": false,
+   "key": "argilla/apigen-function-calling",
+   "slug": "argilla_apigen_function_calling",
+   "dataset": "argilla/apigen-function-calling",
+   "config": null,
+   "split": "train",
+   "topic": "tools",
+   "track": 0,
+   "license": "cc-by-4.0",
+   "format": "apigen",
+   "fields": {},
+   "rows": 300,
+   "available": 109402,
+   "url": "https://huggingface.co/datasets/argilla/apigen-function-calling"
+  }
+ ]
+}
