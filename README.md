@@ -6,7 +6,7 @@ An AI that lives entirely on your Android phone. PocketMind's brain is **built i
 
 ## Install
 
-1. On your phone, open **[Releases](https://github.com/batjoe347-code/PocketMind/releases)** and download `PocketMind-v0.3.0-debug.apk` (about **1.8 GB**: the brain, its vision projector and a small search embedder are inside it). Every build is also an artifact on its run in the [Actions](https://github.com/batjoe347-code/PocketMind/actions) tab.
+1. On your phone, open **[Releases](https://github.com/batjoe347-code/PocketMind/releases)** and download `PocketMind-v0.3.0-debug.apk` (about **1.7 GB**: the brain, its vision projector and a small search embedder are inside it). Every build is also an artifact on its run in the [Actions](https://github.com/batjoe347-code/PocketMind/actions) tab.
 2. Open the file. If Android asks, allow "Install unknown apps" for your browser or file manager.
 3. On first launch PocketMind shows **"Setting up PocketMind's brain…"** while it unpacks the models into private storage (once). This needs about **2.2 GB of free storage**.
 4. Chat. The first load processes the persona; after that the processed persona is saved on the phone and loads quickly.
