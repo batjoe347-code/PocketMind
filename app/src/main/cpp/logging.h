@@ -1,12 +1,5 @@
-//
-// Created by Han Yin on 10/31/25.
-//
-
-#ifndef AICHAT_LOGGING_H
-#define AICHAT_LOGGING_H
-
-#endif //AICHAT_LOGGING_H
-
+// Android logging helpers (adapted from llama.cpp examples/llama.android, MIT).
+// Uses a compile-time level instead of __android_log_is_loggable, which needs API 30 (minSdk is 26).
 #pragma once
 #include <android/log.h>
 
@@ -14,33 +7,17 @@
 #define LOG_TAG "pocketmind"
 #endif
 
-#ifndef LOG_MIN_LEVEL
 #if defined(NDEBUG)
-#define LOG_MIN_LEVEL ANDROID_LOG_INFO
+#define PM_MIN_PRIO ANDROID_LOG_INFO
 #else
-#define LOG_MIN_LEVEL ANDROID_LOG_VERBOSE
-#endif
+#define PM_MIN_PRIO ANDROID_LOG_DEBUG
 #endif
 
-static inline int ai_should_log(int prio) {
-    return __android_log_is_loggable(prio, LOG_TAG, LOG_MIN_LEVEL);
-}
-
-#if LOG_MIN_LEVEL <= ANDROID_LOG_VERBOSE
-#define LOGv(...) do { if (ai_should_log(ANDROID_LOG_VERBOSE)) __android_log_print(ANDROID_LOG_VERBOSE, LOG_TAG, __VA_ARGS__); } while (0)
-#else
 #define LOGv(...) ((void)0)
-#endif
-
-#if LOG_MIN_LEVEL <= ANDROID_LOG_DEBUG
-#define LOGd(...) do { if (ai_should_log(ANDROID_LOG_DEBUG)) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__); } while (0)
-#else
-#define LOGd(...) ((void)0)
-#endif
-
-#define LOGi(...)   do { if (ai_should_log(ANDROID_LOG_INFO )) __android_log_print(ANDROID_LOG_INFO , LOG_TAG, __VA_ARGS__); } while (0)
-#define LOGw(...)   do { if (ai_should_log(ANDROID_LOG_WARN )) __android_log_print(ANDROID_LOG_WARN , LOG_TAG, __VA_ARGS__); } while (0)
-#define LOGe(...)   do { if (ai_should_log(ANDROID_LOG_ERROR)) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__); } while (0)
+#define LOGd(...) do { if (ANDROID_LOG_DEBUG >= PM_MIN_PRIO) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__); } while (0)
+#define LOGi(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
+#define LOGw(...) __android_log_print(ANDROID_LOG_WARN,  LOG_TAG, __VA_ARGS__)
+#define LOGe(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 static inline int android_log_prio_from_ggml(enum ggml_log_level level) {
     switch (level) {
@@ -52,10 +29,8 @@ static inline int android_log_prio_from_ggml(enum ggml_log_level level) {
     }
 }
 
-static inline void pm_android_log_callback(enum ggml_log_level level,
-                                              const char* text,
-                                              void* /*user*/) {
+static inline void pm_android_log_callback(enum ggml_log_level level, const char *text, void * /*user*/) {
     const int prio = android_log_prio_from_ggml(level);
-    if (!ai_should_log(prio)) return;
+    if (prio != ANDROID_LOG_DEFAULT && prio < PM_MIN_PRIO) return;
     __android_log_write(prio, LOG_TAG, text);
 }
