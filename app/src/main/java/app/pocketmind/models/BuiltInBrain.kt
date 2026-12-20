@@ -51,10 +51,48 @@ class BuiltInBrain(private val context: Context) {
     /** Size of the bundled model. The asset is stored uncompressed, so openFd works. */
     fun assetSize(): Long = context.assets.openFd(ASSET).use { it.length }
 
-    private fun pending(): List<Triple<String, File, Long>> = assets.mapNotNull { (a, f) ->
-        val size = sizeOf(a) ?: return@mapNotNull null
-        if (f.exists() && f.length() == size) null else Triple(a, f, size)
+    private val stampFile = File(dir, ".installed-stamp")
+
+    /** Identifies this APK install: changes on every update, so the unpacked files are re-checked once after an update. */
+    private fun apkStamp(): String = runCatching {
+        @Suppress("DEPRECATION")
+        val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+        @Suppress("DEPRECATION")
+        "${pi.versionCode}|${pi.lastUpdateTime}"
+    }.getOrDefault("unknown")
+
+    /**
+     * Files that still need copying. A file with the right size is kept (never recopied on launch).
+     * Right after an app update the stamp differs, so the first and last MiB are also compared with
+     * the asset (a cheap check that catches a new brain of the same size) before the copy is skipped.
+     */
+    private fun pending(): List<Triple<String, File, Long>> {
+        val stampOk = runCatching { stampFile.readText() == apkStamp() }.getOrDefault(false)
+        return assets.mapNotNull { (a, f) ->
+            val size = sizeOf(a) ?: return@mapNotNull null
+            val same = f.exists() && f.length() == size && (stampOk || sameEnds(a, f, size))
+            if (same) null else Triple(a, f, size)
+        }
     }
+
+    private fun writeStamp() { runCatching { dir.mkdirs(); stampFile.writeText(apkStamp()) } }
+
+    private fun sameEnds(asset: String, f: File, size: Long): Boolean = runCatching {
+        val n = minOf(size, 1L shl 20).toInt()
+        fun assetBytes(offset: Long): ByteArray = context.assets.openFd(asset).use { afd ->
+            afd.createInputStream().use { inp ->
+                var toSkip = offset
+                while (toSkip > 0) { val k = inp.skip(toSkip); if (k <= 0) break; toSkip -= k }
+                val b = ByteArray(n); var off = 0
+                while (off < n) { val r = inp.read(b, off, n - off); if (r < 0) break; off += r }
+                b
+            }
+        }
+        fun fileBytes(offset: Long): ByteArray = java.io.RandomAccessFile(f, "r").use { raf ->
+            raf.seek(offset); val b = ByteArray(n); raf.readFully(b); b
+        }
+        assetBytes(0).contentEquals(fileBytes(0)) && assetBytes(size - n).contentEquals(fileBytes(size - n))
+    }.getOrDefault(false)
 
     fun isInstalled(): Boolean = runCatching { file.exists() && pending().isEmpty() }.getOrDefault(false)
 
@@ -70,6 +108,7 @@ class BuiltInBrain(private val context: Context) {
             }
             val todo = pending()
             if (todo.isEmpty()) {
+                writeStamp()
                 _state.value = BrainSetup.Ready(file)
                 return@runCatching files()
             }
@@ -114,6 +153,7 @@ class BuiltInBrain(private val context: Context) {
                 }
                 check(tmp.renameTo(target)) { "Could not finish setting up ${target.name}" }
             }
+            writeStamp()
             _state.value = BrainSetup.Ready(file)
             files()
         }.onFailure { e ->

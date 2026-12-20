@@ -175,8 +175,8 @@ fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
         if (vm.messages.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (engineState is EngineState.Ready) "Everything runs on this phone. Say hello, or attach a photo, video or PDF."
-                    else "PocketMind is waking up. Its brain is built in, so nothing needs downloading.",
+                    if (vm.engine.isLoaded()) "Everything runs on this phone. Say hello, or attach a photo, video or PDF."
+                    else "PocketMind is waking up on this phone. You can type now: your message is sent the moment it's ready.",
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
@@ -185,6 +185,7 @@ fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
                 itemsIndexed(vm.messages) { _, m -> MessageBubble(m) }
             }
         }
+        StartupBanner(vm, engineState)
         attachment?.let { a ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AssistChip(onClick = { vm.clearAttachment() }, label = { Text("📎 ${a.label}  ✕") })
@@ -215,6 +216,51 @@ fun ChatScreen(vm: MainViewModel, engineState: EngineState) {
                 FilledIconButton(onClick = { vm.stop() }) { Icon(Icons.Default.Close, "Stop") }
             } else {
                 FilledIconButton(onClick = { vm.send(input); input = "" }, enabled = input.isNotBlank() || attachment != null) { Icon(Icons.Default.Send, "Send") }
+            }
+        }
+    }
+}
+
+/** While the brain wakes up: the real step and its progress, a queued message, or a clear error with Retry. */
+@Composable
+private fun StartupBanner(vm: MainViewModel, engineState: EngineState) {
+    val problem by vm.startupProblem
+    val queued by vm.queued
+    val ready = vm.engine.isLoaded()
+    if (ready && queued == null && problem == null) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        queued?.let { q ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.widthIn(max = 300.dp)) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text(q.ifBlank { "(attachment)" }, fontSize = 15.sp)
+                        Text("Waiting: sends as soon as PocketMind is awake · tap to cancel", style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.clickable { vm.cancelQueued() })
+                    }
+                }
+            }
+        }
+        if (problem != null) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(problem ?: "", Modifier.weight(1f), fontSize = 13.sp, color = MaterialTheme.colorScheme.onErrorContainer)
+                    TextButton(onClick = { vm.retryStartup() }) { Text("Retry") }
+                }
+            }
+        }
+        if (!ready) {
+            val st = engineState as? EngineState.Loading
+            val label = when {
+                st != null && st.steps > 0 -> "Waking up · step ${st.step} of ${st.steps}: ${st.what}" +
+                    if (st.progress >= 0f) " · ${(st.progress * 100).toInt()}%" else ""
+                st != null -> st.what
+                engineState is EngineState.Error -> "PocketMind's brain did not start."
+                else -> "Checking PocketMind's brain…"
+            }
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            if (engineState !is EngineState.Error) {
+                if (st != null && st.progress >= 0f) LinearProgressIndicator(progress = { st.progress }, modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
     }
@@ -338,7 +384,7 @@ private fun BrainSettings(vm: MainViewModel) {
         }
         item { Toggle("Think before every answer", "Slower, better on hard problems. Off: only when you tap Think or ask.", thinking) { thinking = it; vm.settings.thinking = it } }
         item { Toggle("Speculative decoding", "Faster replies by reusing text patterns (n-gram lookup). Applies after Apply.", spec) { spec = it; vm.settings.draftMax = if (it) 4 else 0 } }
-        item { Toggle("Double-check sourced answers", "One verification pass after lookups (skipped on light phones, when hot or on low battery).", verify) { verify = it; vm.settings.verifyAnswers = it } }
+        item { Toggle("Double-check sourced answers", "Off by default: one extra verification pass after lookups (slower answers; skipped on light phones, when hot or on low battery).", verify) { verify = it; vm.settings.verifyAnswers = it } }
         item {
             Toggle("Two-brain mode (coming later)", "Uses a small 0.8B brain for quick turns. Not bundled yet: it would push the APK past GitHub's 2 GB limit; it will arrive as a brain pack.", false, enabled = false) {}
         }
@@ -529,17 +575,20 @@ private fun DeveloperInfo(vm: MainViewModel) {
             modifier = Modifier.combinedClickable(onClick = { exact = !exact }, onLongClick = { exact = !exact }))
         Text(if (exact) "$used of $total tokens in the context window" else "Tap or long-press for exact token counts", style = MaterialTheme.typography.bodySmall)
         LinearProgressIndicator(progress = { (pct / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-        Spec("Speed", "%.1f tokens/s (last reply)".format(vm.tokensPerSec.value))
+        Spec("Speed", "%.1f tokens/s decode (last reply)".format(vm.tokensPerSec.value) +
+            vm.engine.lastPerf.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty())
         Spec("Threads", "${vm.settings.threads} · batch ${vm.settings.nBatch}")
         Spec("Model", "${files.model.name} — Qwen3.5-2B Q4_K_M (${Formatter.formatFileSize(context, files.model.length())})")
-        Spec("Vision", files.mmproj?.let { "${it.name} — mmproj Q8_0 (${Formatter.formatFileSize(context, it.length())}) · ${if (vm.engine.visionReady) "on" else "off"}" } ?: "missing")
+        Spec("Vision", files.mmproj?.let { "${it.name} — mmproj Q8_0 (${Formatter.formatFileSize(context, it.length())}) · ${if (vm.engine.visionReady) "on" else "loads in the background / on first image"}" } ?: "missing")
         Spec("Embedder", files.embedder?.let { "${it.name} — bge-small-en-v1.5 Q8_0 · ${if (vm.engine.embedderReady) "on" else "off"}" } ?: "missing")
-        Spec("KV cache", "${if (vm.settings.kvQuant) "q8_0" else "f16"} · flash attention · persona state saved on disk")
+        Spec("KV cache", "${if (vm.settings.kvQuant) "q8_0" else "f16"} · flash attention · persona state saved on disk + kept in RAM" +
+            (vm.engine.activeConfig?.let { if (it.nCtx != vm.settings.nCtx) " · running at ${it.nCtx} context (low memory fallback)" else "" } ?: ""))
         Spec("Speculation", if (vm.settings.draftMax > 0) "n-gram, ${vm.settings.draftMax} draft tokens" else "off")
         Spec("Thinking", "budget ${vm.settings.thinkBudget} tokens; ${if (vm.settings.thinking) "always" else "on request"}")
         Spec("RAG", runCatching { PmDb.version() }.getOrDefault("unavailable"))
         Spec("Knowledge", "${vm.router.catalog.size} catalog entries (${vm.router.catalog.count { it.queryable }} queryable); " +
             "${health.count { it.disabledUntil > System.currentTimeMillis() }} paused after failures")
+        Spec("Startup", vm.engine.lastLoadReport.ifBlank { "not finished yet" })
         if (vm.engine.systemInfo.isNotBlank()) Spec("llama.cpp", vm.engine.systemInfo)
         HorizontalDivider()
         Text("Source health (ok / failed)", style = MaterialTheme.typography.titleSmall)

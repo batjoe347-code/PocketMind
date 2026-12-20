@@ -97,10 +97,21 @@ class ToolRunner(
 
     suspend fun run(call: ToolCall): String {
         val tool = find(call.name) ?: return "error: unknown tool \"${call.name}\""
-        return runCatching { tool.run(call.arguments) }.getOrElse { "error: ${it.message}" }.take(6000)
+        // short results keep each turn's prefill small (every character here is read by the brain on the phone)
+        return runCatching { tool.run(call.arguments) }.getOrElse { "error: ${it.message}" }.let { shorten(it, MAX_RESULT_CHARS) }
     }
 
     private fun definitions(): List<JSONObject> = tools().map { t -> ToolProtocol.definition(t.name, t.description, t.params) }
+
+    /** Cuts a tool result at a line break near [max] chars; CHART lines (drawn in the chat, not read by the brain) are kept whole. */
+    private fun shorten(r: String, max: Int): String {
+        val (charts, rest) = r.lines().partition { it.startsWith("CHART:") }
+        val body = rest.joinToString("\n")
+        val cut = if (body.length <= max) body else body.take(max).let { t -> t.substring(0, t.lastIndexOf('\n').takeIf { it > max / 2 } ?: t.length) } + "\n[…shortened]"
+        return (charts + cut).joinToString("\n")
+    }
+
+    companion object { const val MAX_RESULT_CHARS = 1800 }
 
     /** Qwen3.5 "# Tools" block for the start of the system prompt. */
     fun toolBlock(): String = ToolProtocol.toolBlock(definitions())

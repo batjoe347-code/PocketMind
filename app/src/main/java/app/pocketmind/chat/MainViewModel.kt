@@ -34,8 +34,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,6 +73,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val thinkNext = mutableStateOf(false)
     val registryResults = mutableStateListOf<RegistryServer>()
     val registryBusy = mutableStateOf(false)
+    /** A message typed before the brain was ready: sent automatically the moment it is. */
+    val queued = mutableStateOf<String?>(null)
+    private var queuedTranslate: String? = null
+    private var queueJob: Job? = null
+    /** Set when startup failed or stalled: the chat shows it with a Retry button. */
+    val startupProblem = mutableStateOf<String?>(null)
 
     val downloader = app.downloader
 
@@ -103,16 +112,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshMemories()
         refreshConversations()
         viewModelScope.launch {
-            val (profile, t) = withContext(Dispatchers.Default) { Settings.detect(app, brain.bytesNeeded()) }
-            device.value = profile
-            tuning.value = t
-            if (settings.tunedVersion < Settings.TUNING_VERSION) {
-                settings.applyTuning(t)
-                settings.tunedVersion = Settings.TUNING_VERSION
+            val t0 = System.currentTimeMillis()
+            // Device detection probes the GPU through EGL, which can stall on some phones: never let it hold up the brain.
+            val detect = viewModelScope.async(Dispatchers.Default) { runCatching { Settings.detect(app, brain.bytesNeeded()) }.getOrNull() }
+            val res = withTimeoutOrNull(DETECT_TIMEOUT_MS) { detect.await() }
+            if (res != null) applyDetected(res) else {
+                log.add("startup: device detection slow or failed; loading with saved settings")
+                viewModelScope.launch { detect.await()?.let { applyDetected(it) } }
             }
+            log.add("startup: device detection ${System.currentTimeMillis() - t0} ms")
             setupAndLoad()
         }
-        viewModelScope.launch { connectors.list.collect { promptDirty = true } }
+        viewModelScope.launch {
+            var first = true
+            connectors.list.collect { if (first) first = false else promptDirty = true }
+        }
+        watchStartup()
+    }
+
+    private fun applyDetected(res: Pair<DeviceProfile, Tuning>) {
+        val (profile, t) = res
+        device.value = profile
+        tuning.value = t
+        if (settings.tunedVersion < Settings.TUNING_VERSION) {
+            settings.applyTuning(t)
+            settings.tunedVersion = Settings.TUNING_VERSION
+        }
+    }
+
+    /** Never hang silently: if a startup step makes no progress for a long time, say so and offer Retry. */
+    private fun watchStartup() = viewModelScope.launch {
+        var lastKey = ""
+        var since = System.currentTimeMillis()
+        while (true) {
+            delay(2_000)
+            val st = engine.state.value
+            if (st is EngineState.Loading && !engine.isLoaded()) {
+                val key = "${st.what}|${(st.progress * 100).toInt()}"
+                if (key != lastKey) { lastKey = key; since = System.currentTimeMillis(); if (startupProblem.value?.startsWith(SLOW) == true) startupProblem.value = null }
+                else if (System.currentTimeMillis() - since > STALL_MS && startupProblem.value == null) {
+                    startupProblem.value = "$SLOW \"${st.what}\" has not moved for ${STALL_MS / 60_000} minutes. You can keep waiting, or tap Retry."
+                    log.add("startup: stalled at ${st.what} (${(st.progress * 100).toInt()}%)")
+                }
+            } else lastKey = ""
+        }
     }
 
     // ---------------------------------------------------------------- brain
@@ -120,10 +163,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val brainState get() = brain.state
     val engineStateFlow get() = engine.state
 
-    private fun config() = EngineConfig(
-        settings.nCtx.coerceAtLeast(RuntimeTuning.MIN_CTX), settings.threads, settings.nBatch, settings.temperature,
-        kvQuant = settings.kvQuant, flashAttn = true, draftMax = settings.draftMax,
-    )
+    /** Free RAM was under ~1.8 GB when the phone was checked: start small (8k context, no speculation). */
+    private fun lowRamNow(): Boolean = device.value?.let { it.availRamBytes in 1 until 1_800_000_000L } == true
+
+    private fun config(): EngineConfig {
+        val low = lowRamNow()
+        return EngineConfig(
+            if (low) RuntimeTuning.MIN_CTX else settings.nCtx.coerceAtLeast(RuntimeTuning.MIN_CTX), settings.threads, settings.nBatch, settings.temperature,
+            kvQuant = settings.kvQuant, flashAttn = true, draftMax = if (low) 0 else settings.draftMax,
+        )
+    }
 
     fun brainDescription(): String {
         val custom = settings.useCustomModel && settings.customModelPath != null
@@ -136,37 +185,75 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setupAndLoad() {
         if (setupJob?.isActive == true) return
+        startupProblem.value = null
         setupJob = viewModelScope.launch {
             val custom = settings.customModelPath?.let { File(it) }?.takeIf { settings.useCustomModel && it.exists() }
+            val t0 = System.currentTimeMillis()
             brain.ensureInstalled().onSuccess { f ->
+                log.add("startup: brain files checked in ${System.currentTimeMillis() - t0} ms")
                 files = f
-                loadModel(custom ?: f.model, if (custom == null) f.mmproj else null)
-                startEmbedder(f)
-            }
+                if (loadModel(custom ?: f.model, if (custom == null) f.mmproj else null)) startBackgroundExtras(f)
+            }.onFailure { log.add("startup: setup failed: ${it.message}") }
         }
     }
 
     fun retrySetup() = setupAndLoad()
 
+    /** Retry from the chat screen: stops a stuck load and starts again. */
+    fun retryStartup() {
+        if (engine.state.value is EngineState.Loading && !engine.isLoaded()) engine.abortLoad()
+        setupJob?.cancel()
+        startupProblem.value = null
+        log.add("startup: retry requested")
+        setupAndLoad()
+    }
+
+    /** Things chat does not need first: embedder + memory index, then the vision projector, each when the brain is idle. */
+    private fun startBackgroundExtras(f: BrainFiles) {
+        startEmbedder(f)
+        if (f.mmproj != null && !settings.useCustomModel) viewModelScope.launch {
+            delay(VISION_PRELOAD_DELAY_MS)
+            while (generating.value) delay(2_000)
+            val t0 = System.currentTimeMillis()
+            val ok = engine.ensureVision()
+            log.add("startup: vision ${if (ok) "ready" else "unavailable"} (${System.currentTimeMillis() - t0} ms, in background)")
+        }
+    }
+
     private fun startEmbedder(f: BrainFiles) = viewModelScope.launch {
         val emb = f.embedder ?: return@launch log.add("embedder missing: vector search off, keyword search only")
+        val t0 = System.currentTimeMillis()
         if (engine.loadEmbedder(emb, 2)) {
-            log.add("embedder ready (bge-small-en-v1.5)")
+            log.add("startup: embedder ready in ${System.currentTimeMillis() - t0} ms (bge-small-en-v1.5, background)")
             if (app.rag.open()) {
+                // indexing is heavy: wait until the brain is not answering
+                delay(INDEX_DELAY_MS)
+                while (generating.value) delay(2_000)
                 if (app.rag.count() == 0) { app.memory.reindexAll(); log.add("memory + persona indexed") }
                 val n = app.rag.backfillVectors(); if (n > 0) log.add("embedded $n older chunks")
             } else log.add("RAG database unavailable: ${app.rag.lastError}")
         } else log.add("embedder failed to load")
     }
 
-    private suspend fun loadModel(file: File, mmproj: File?) {
+    private suspend fun loadModel(file: File, mmproj: File?): Boolean {
         promptDirty = false
-        log.add("loading ${file.name}${if (mmproj != null) " + ${mmproj.name}" else ""}; ctx ${config().nCtx}, threads ${config().nThreads}, draft ${config().draftMax}")
+        log.add("loading ${file.name}; ctx ${config().nCtx}, threads ${config().nThreads}, batch ${config().nBatch}, draft ${config().draftMax}; vision loads later")
         val t0 = System.currentTimeMillis()
-        engine.load(file, mmproj, config(), systemPrompt(), app.tools.grammar()).onSuccess {
-            log.add("brain ready in ${(System.currentTimeMillis() - t0) / 1000}s; vision ${if (engine.visionReady) "on" else "off"}")
-            replayHistory()
-        }.onFailure { notice.value = it.message; log.add("load failed: ${it.message}") }
+        val sys = withContext(Dispatchers.Default) { systemPrompt() to app.tools.grammar() }
+        log.add("startup: system prompt ${sys.first.length} chars")
+        var ok = false
+        engine.load(file, mmproj, config(), sys.first, sys.second) { log.add(it) }.onSuccess {
+            log.add("startup: brain ready in ${(System.currentTimeMillis() - t0) / 1000}s (${engine.lastLoadReport})")
+            if (messages.isNotEmpty()) replayHistory()
+            startupProblem.value = null
+            ok = true
+            // a message typed while a failed load was retried: send it now
+            queued.value?.let { q -> if (queueJob?.isActive != true) queueUntilReady(q, queuedTranslate) }
+        }.onFailure {
+            startupProblem.value = it.message ?: "PocketMind's brain could not start."
+            log.add("load failed: ${it.message}")
+        }
+        return ok
     }
 
     private suspend fun replayHistory(trimTo: Int? = null) {
@@ -234,7 +321,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun needVision(): Boolean {
-        if (!engine.visionReady) { notice.value = "Vision isn't available with the current brain."; return false }
+        val possible = engine.visionReady || engine.visionAvailable ||
+            (!engine.isLoaded() && !settings.useCustomModel && brain.mmprojFile.exists())
+        if (!possible) { notice.value = "Vision isn't available with the current brain."; return false }
+        if (!engine.visionReady && engine.isLoaded()) viewModelScope.launch { engine.ensureVision() }
         return true
     }
 
@@ -272,7 +362,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val typed = text.trim()
         val att = attachment.value
         if ((typed.isEmpty() && att == null) || generating.value) return
-        if (!engine.isLoaded()) { notice.value = "PocketMind's brain is still waking up. One moment."; return }
+        if (!engine.isLoaded()) { queueUntilReady(typed, translateTo); return }
         val userText = if (translateTo != null) "Translate into $translateTo. Reply with the translation only.\n\n$typed" else typed.ifEmpty { "What is this?" }
         attachment.value = null
         val askThink = thinkNext.value
@@ -289,7 +379,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val thinking = wantsThink && (policy.thinkingAllowed || askThink)
                 val budget = if (policy.thinkingAllowed) settings.thinkBudget else policy.thinkBudget.coerceAtLeast(256)
                 val now = SimpleDateFormat("EEE yyyy-MM-dd HH:mm zzz", Locale.US).format(Date())
-                val memoryLines = runCatching { app.memory.turnContext(userText) }.getOrDefault("")
+                // small talk needs no memory lookup and no tools: answer straight away
+                val quick = att == null && translateTo == null && isSmallTalk(userText)
+                val memoryLines = if (quick) "" else runCatching { app.memory.turnContext(userText) }.getOrDefault("")
                 val frames = att?.frames ?: emptyList()
                 val raw = buildString {
                     appendLine("[Now: $now]")
@@ -298,6 +390,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (memoryLines.isNotBlank()) appendLine(memoryLines)
                     att?.note?.takeIf { it.isNotBlank() }?.let { appendLine(it) }
                     frames.forEach { appendLine("${it.label}: $MEDIA") }
+                    if (quick) appendLine("[Small talk: reply directly, no tools.]")
                     append(userText)
                 }
                 messages += ChatMessage("user", (att?.let { "📎 ${it.label}\n" } ?: "") + typed.ifEmpty { userText }, raw)
@@ -311,10 +404,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 for (step in 0 until MAX_TOOL_STEPS + 1) {
                     val (reply, idx) = streamReply(role, prompt, thinking, budget, images)
                     images = emptyList()
-                    if (thinking) kvNeedsReset = true
+                    // v0.4.1: the thinking stays in the KV cache instead of re-reading the whole chat next turn
+                    // (it is still left out whenever the chat is re-opened from history).
                     finalIdx = idx
                     val calls = ToolProtocol.parse(reply)
                     if (calls.isEmpty() || step == MAX_TOOL_STEPS || !generating.value) break
+                    if (quick) {
+                        if (messages[idx].text == "(looking things up…)") messages[idx] = messages[idx].copy(text = "I'm here. What would you like to do?")
+                        log.add("small talk: tool call skipped")
+                        break
+                    }
                     // router budget: at most LOOKUP_BUDGET lookups per question; extra lookups are refused, not run
                     val rawResults = calls.take(6).map { call ->
                         async {
@@ -361,11 +460,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 generating.value = false
                 contextUsed.value = engine.contextUsed()
-                log.add("spec ${engine.specStats()}")
+                runCatching {
+                    val perf = engine.perfStats()
+                    engine.lastPerf = perf
+                    tokensPerSec.value = engine.decodeTps()
+                    log.add("speed: $perf; spec ${engine.specStats()}")
+                }
                 persist()
             }
         }
     }
+
+    /** Holds the message (and any attachment) until the brain is ready, then sends it. */
+    private fun queueUntilReady(text: String, translateTo: String?) {
+        queued.value = text.ifEmpty { attachment.value?.label ?: "" }
+        queuedTranslate = translateTo
+        log.add("message queued until the brain is ready")
+        if (queueJob?.isActive == true) return
+        queueJob = viewModelScope.launch {
+            engine.state.first { engine.isLoaded() || it is EngineState.Error }
+            if (!engine.isLoaded()) return@launch   // failed: keep the queued text visible; Retry sends it after loading
+            val q = queued.value ?: return@launch
+            queued.value = null
+            send(if (attachment.value != null && q == attachment.value?.label) "" else q, queuedTranslate)
+        }
+    }
+
+    fun cancelQueued() { queued.value = null; queueJob?.cancel() }
 
     /** One verify pass on factual answers (CORE §15 step 5, Chain-of-Verification style). */
     private suspend fun verify(idx: Int) {
@@ -389,13 +510,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val sb = StringBuilder()
         var pieces = 0
         val t0 = System.nanoTime()
-        engine.generate(role, prompt, maxTokens = 1536, thinking = thinking, thinkBudget = budget, images = images).collect { piece ->
+        var lastUi = 0L
+        val maxTokens = if (thinking) MAX_TOKENS_THINKING else MAX_TOKENS
+        engine.generate(role, prompt, maxTokens = maxTokens, thinking = thinking, thinkBudget = budget, images = images).collect { piece ->
             sb.append(piece); pieces++
-            val raw = (if (thinking) "<think>\n" else "") + sb.toString()
-            messages[idx] = ChatMessage("assistant", ToolProtocol.visibleText(raw), raw, thought = ToolProtocol.thinking(raw))
+            // stream to the screen as tokens arrive, at most ~25 redraws a second
+            val nowNs = System.nanoTime()
+            if (nowNs - lastUi >= 40_000_000L || pieces <= 2) {
+                lastUi = nowNs
+                val raw = (if (thinking) "<think>\n" else "") + sb.toString()
+                messages[idx] = ChatMessage("assistant", ToolProtocol.visibleText(raw), raw, thought = ToolProtocol.thinking(raw))
+            }
         }
-        val secs = (System.nanoTime() - t0) / 1e9
-        if (secs > 0.2) tokensPerSec.value = pieces / secs
         val raw = (if (thinking) "<think>\n" else "") + sb.toString()
         val visible = ToolProtocol.visibleText(raw).ifBlank { if (ToolProtocol.parse(raw).isNotEmpty()) "(looking things up…)" else "" }
         messages[idx] = ChatMessage("assistant", visible, raw, thought = ToolProtocol.thinking(raw))
@@ -559,8 +685,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun removeConnector(id: String) = connectors.remove(id)
 
     companion object {
-        const val MAX_TOOL_STEPS = 5
+        const val MAX_TOOL_STEPS = 3
+        /** Default reply cap (tokens); thinking turns get more room. */
+        const val MAX_TOKENS = 768
+        const val MAX_TOKENS_THINKING = 1536
+        private val SMALL_TALK = Regex(
+            "^(hi|hey|hello|hiya|yo|sup|thanks|thank you|thx|ty|ok|okay|k|cool|nice|great|awesome|good (morning|afternoon|evening|night)|bye|goodbye|see you|lol|haha|how are you|how's it going|what's up|whats up|who are you|what are you)\\b.*",
+            RegexOption.IGNORE_CASE)
+
+        /** Greetings, thanks and acknowledgements: no tools or memory lookup needed. */
+        fun isSmallTalk(text: String): Boolean {
+            val t = text.trim().trimEnd('!', '.', '?', ' ')
+            if (t.isEmpty() || t.length > 40 || t.any { it.isDigit() }) return false
+            return t.split(Regex("\\s+")).size <= 6 && SMALL_TALK.matches(t)
+        }
         const val LOOKUP_BUDGET = 3
         const val MEDIA = "<__media__>"
+        const val DETECT_TIMEOUT_MS = 4_000L
+        const val STALL_MS = 180_000L
+        const val VISION_PRELOAD_DELAY_MS = 20_000L
+        const val INDEX_DELAY_MS = 15_000L
+        const val SLOW = "Still starting:"
     }
 }

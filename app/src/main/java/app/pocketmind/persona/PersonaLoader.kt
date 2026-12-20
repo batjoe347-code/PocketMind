@@ -85,8 +85,22 @@ class PersonaLoader(private val context: Context) {
         else sections(name, partB(text))
     }
 
+    /**
+     * Shrinks the always-loaded text without changing what it says: drops HTML comments and markdown
+     * bold markers, trailing spaces and blank lines inside lists. Fewer tokens = faster first launch.
+     */
+    fun compact(text: String): String = text
+        .replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        .replace("**", "")
+        .lines().joinToString("\n") { it.trimEnd() }
+        .replace(Regex("\n{3,}"), "\n\n")
+        .replace(Regex("\n\n(?=(- |\\d+\\. ))"), "\n")
+        .trim()
+
     /** The whole system prompt: Qwen3.5 tool block first (as its chat template does), then the persona boot set. */
-    fun buildSystemPrompt(toolBlock: String, brainDescription: String): String = buildString {
+    fun buildSystemPrompt(toolBlock: String, brainDescription: String): String = compact(buildPrompt(toolBlock, brainDescription))
+
+    private fun buildPrompt(toolBlock: String, brainDescription: String): String = buildString {
         if (toolBlock.isNotBlank()) { appendLine(toolBlock.trim()); appendLine() }
         appendLine("You are PocketMind, an AI that lives entirely on this phone. Your brain is built into the PocketMind app and runs on-device; " +
             "you need no internet connection, credits or API key to think. When asked who or what you are, say you are PocketMind. " +

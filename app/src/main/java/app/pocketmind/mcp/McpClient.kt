@@ -86,7 +86,7 @@ class McpClient(
         request("initialize", JSONObject()
             .put("protocolVersion", PROTOCOL)
             .put("capabilities", JSONObject())
-            .put("clientInfo", JSONObject().put("name", "PocketMind").put("version", "0.3.1")))
+            .put("clientInfo", JSONObject().put("name", "PocketMind").put("version", "0.4.1")))
         notify("notifications/initialized")
         initialized = true
     }

@@ -42,6 +42,8 @@ class PocketMindApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        log.attach(java.io.File(filesDir, "devlog.txt"))
+        log.add("app start (v${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"})")
         engine = LlamaEngine(this)
         brain = BuiltInBrain(this)
         secure = SecureStore(this)
@@ -63,13 +65,28 @@ class PocketMindApp : Application() {
     }
 }
 
-/** A small in-app log for Settings → Developer info. */
+/** A small in-app log for Settings → Developer info, kept on disk so a stuck startup can be read after a restart. */
 class DevLog {
     private val lines = ArrayDeque<String>()
-    private val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+    private val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+    private var file: java.io.File? = null
+
+    @Synchronized fun attach(f: java.io.File) {
+        file = f
+        runCatching {
+            if (f.exists()) {
+                val prev = f.readLines().takeLast(120)
+                prev.forEach { lines.addLast(it) }
+                f.writeText(prev.joinToString("\n", postfix = if (prev.isEmpty()) "" else "\n"))
+            }
+        }
+    }
+
     @Synchronized fun add(msg: String) {
-        lines.addLast("${fmt.format(java.util.Date())} $msg")
-        while (lines.size > 200) lines.removeFirst()
+        val line = "${fmt.format(java.util.Date())} $msg"
+        lines.addLast(line)
+        while (lines.size > 300) lines.removeFirst()
+        runCatching { file?.appendText(line.replace('\n', ' ') + "\n") }
     }
     @Synchronized fun all(): List<String> = lines.toList()
 }
@@ -111,7 +128,7 @@ class Settings(context: Context) {
         get() = p.getBoolean("kv_quant", true)
         set(v) = p.edit().putBoolean("kv_quant", v).apply()
     var verifyAnswers: Boolean
-        get() = p.getBoolean("verify", true)
+        get() = p.getBoolean("verify", false)   // off by default since v0.4.1: a second pass doubled answer time
         set(v) = p.edit().putBoolean("verify", v).apply()
     /** Two-brain router (Qwen3.5-0.8B for quick turns). Stub: the small brain is not bundled (APK size). */
     var twoBrain: Boolean
@@ -136,7 +153,7 @@ class Settings(context: Context) {
     }
 
     companion object {
-        const val TUNING_VERSION = 3
+        const val TUNING_VERSION = 4   // v0.4.1: performance-core threads, bigger prompt batch
 
         fun detect(context: Context, brainBytesNeeded: Long): Pair<DeviceProfile, Tuning> {
             val profile = DeviceProfiler.profile(context)

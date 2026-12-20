@@ -9,6 +9,8 @@
 #include <jni.h>
 #include <android/log.h>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -42,11 +44,38 @@ static int   g_threads     = 4;
 static float g_temperature = 0.6f;
 static std::string g_tool_grammar;     // GBNF for <tool_call> blocks (lazy, triggered by "<tool_call>")
 static bool  g_can_shift   = true;     // false for recurrent / hybrid models (Qwen3.5)
+static int   g_mtmd_flash  = 1;
+
+// ---- startup progress + abort (read from any thread) ---------------------------------
+// g_progress: permille of the current long step (model load, system-prompt prefill), -1 = unknown.
+static std::atomic<int>  g_progress{-1};
+static std::atomic<bool> g_abort{false};
+static bool g_track_progress = false;
+static std::string g_sys_info;                // how the last system prompt was set up (Developer info)
+static std::vector<llama_token> g_sys_tokens; // tokens of the system prompt held in g_sys_state
+static std::vector<uint8_t>     g_sys_state;  // in-RAM snapshot of the context right after the system prompt
+constexpr size_t SYS_STATE_RAM_CAP = 160u * 1024u * 1024u;
+
+static long long now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+static bool abort_cb(void *) { return g_abort.load(); }
+static bool load_progress_cb(float p, void *) {
+    g_progress.store((int) (p * 1000.0f));
+    return !g_abort.load();
+}
 
 // ---- speculative (n-gram lookup) ---------------------------------------------
 static int   g_draft_max   = 0;        // 0 = off
 static int   g_ngram_n     = 3;
 static long  g_spec_drafted = 0, g_spec_accepted = 0;
+static int   g_turn_drafted = 0, g_turn_accepted = 0;   // adaptive: stop drafting in a turn where drafts keep failing
+
+// ---- speed stats (Developer info) -------------------------------------------------
+static int       g_pf_tokens = 0;    // last turn's prompt tokens (prefill)
+static long long g_pf_ms = 0;
+static int       g_gen_tokens = 0;   // last turn's generated tokens
+static long long g_gen_start_ms = 0, g_gen_ms = 0;
 
 // ---- conversation state --------------------------------------------------------
 static llama_pos system_prompt_position = 0;
@@ -127,6 +156,8 @@ static int decode_tokens(const llama_tokens &tokens, bool compute_last_logit) {
         }
         current_position += n;
         g_hist.insert(g_hist.end(), tokens.begin() + i, tokens.begin() + i + n);
+        if (g_track_progress) g_progress.store((int) ((long long) (i + n) * 1000 / std::max<size_t>(1, tokens.size())));
+        if (g_abort.load()) return 1;
     }
     return 0;
 }
@@ -188,10 +219,23 @@ JNI_FN(init)(JNIEnv *env, jobject, jstring nativeLibDir) {
 extern "C" JNIEXPORT jint JNICALL
 JNI_FN(load)(JNIEnv *env, jobject, jstring jpath, jstring jmmproj) {
     llama_model_params mp = llama_model_default_params();
+    mp.progress_callback = load_progress_cb;
+    mp.progress_callback_user_data = nullptr;
     const std::string path = jstr(env, jpath);
+    g_abort.store(false);
+    g_progress.store(0);
+    const long long t0 = now_ms();
     auto *model = llama_model_load_from_file(path.c_str(), mp);
-    if (!model) return 1;
+    if (!model && !g_abort.load()) {
+        // mmap can fail on some phones / file systems: read the weights into RAM instead
+        LOGw("model load failed (default mode); retrying without mmap");
+        mp.load_mode = LLAMA_LOAD_MODE_NONE;
+        model = llama_model_load_from_file(path.c_str(), mp);
+    }
+    if (!model) return g_abort.load() ? 9 : 1;
+    LOGi("model loaded in %lld ms", now_ms() - t0);
     g_model = model;
+    g_sys_tokens.clear(); g_sys_state.clear(); g_sys_state.shrink_to_fit();
     g_mmproj_path = jstr(env, jmmproj);
     g_can_shift = !(llama_model_is_recurrent(model) || llama_model_is_hybrid(model));
     return 0;
@@ -216,7 +260,7 @@ JNI_FN(prepare)(JNIEnv *, jobject, jint nCtx, jint nThreads, jint nBatch, jfloat
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = g_n_ctx;
     cp.n_batch = g_batch_size;
-    cp.n_ubatch = g_batch_size;
+    cp.n_ubatch = std::min(g_batch_size, 512);   // big logical batch for prompt eval, compute buffer stays small
     cp.n_threads = threads;
     cp.n_threads_batch = threads;
     // recurrent-state snapshots let a hybrid model roll back rejected draft tokens
@@ -227,7 +271,7 @@ JNI_FN(prepare)(JNIEnv *, jobject, jint nCtx, jint nThreads, jint nBatch, jfloat
     if (!g_context && (kvQuant || flashAttn || cp.n_rs_seq > 0)) {
         LOGw("context with q8_0 KV / flash attention / rollback failed; retrying with defaults");
         cp = llama_context_default_params();
-        cp.n_ctx = g_n_ctx; cp.n_batch = g_batch_size; cp.n_ubatch = g_batch_size;
+        cp.n_ctx = g_n_ctx; cp.n_batch = g_batch_size; cp.n_ubatch = std::min(g_batch_size, 512);
         cp.n_threads = threads; cp.n_threads_batch = threads;
         g_draft_max = 0;
         g_context = llama_init_from_model(g_model, cp);
@@ -238,23 +282,48 @@ JNI_FN(prepare)(JNIEnv *, jobject, jint nCtx, jint nThreads, jint nBatch, jfloat
     build_sampler(true);
     if (!g_sampler) return 3;
 
-    if (!g_mmproj_path.empty() && access(g_mmproj_path.c_str(), R_OK) == 0) {
-        mtmd_context_params mp = mtmd_context_params_default();
-        mp.use_gpu = false;
-        mp.n_threads = threads;
-        mp.print_timings = false;
-        mp.warmup = false;
-        mp.media_marker = mtmd_default_marker();
-        mp.flash_attn_type = flashAttn ? LLAMA_FLASH_ATTN_TYPE_ENABLED : LLAMA_FLASH_ATTN_TYPE_AUTO;
-        g_mtmd = mtmd_init_from_file(g_mmproj_path.c_str(), g_model, mp);
-        if (!g_mtmd) LOGw("vision projector failed to load; images disabled");
-    }
+    // The vision projector is NOT loaded here: chat comes first. loadVision() loads it later
+    // (in the background once the brain is ready, or when the user attaches an image).
+    g_mtmd_flash = flashAttn ? 1 : 0;
+    llama_set_abort_callback(g_context, abort_cb, nullptr);
+    g_sys_tokens.clear(); g_sys_state.clear(); g_sys_state.shrink_to_fit();
     LOGi("prepared: n_ctx=%d threads=%d batch=%d temp=%.2f kvq8=%d fa=%d draft=%d shift=%d vision=%d",
          g_n_ctx, threads, g_batch_size, temperature, (int) kvQuant, (int) flashAttn, g_draft_max, (int) g_can_shift, g_mtmd != nullptr);
     return 0;
 }
 
 /** Sets the GBNF grammar used for tool calls (empty = none) and rebuilds the sampler. */
+/** Loads the vision projector (mmproj) if it is not loaded yet. 0 = ready, 1 = failed, 2 = none bundled. */
+extern "C" JNIEXPORT jint JNICALL
+JNI_FN(loadVision)(JNIEnv *, jobject) {
+    if (g_mtmd) return 0;
+    if (!g_model || g_mmproj_path.empty() || access(g_mmproj_path.c_str(), R_OK) != 0) return 2;
+    const long long t0 = now_ms();
+    mtmd_context_params mp = mtmd_context_params_default();
+    mp.use_gpu = false;
+    mp.n_threads = g_threads;
+    mp.print_timings = false;
+    mp.warmup = false;
+    mp.media_marker = mtmd_default_marker();
+    mp.flash_attn_type = g_mtmd_flash ? LLAMA_FLASH_ATTN_TYPE_ENABLED : LLAMA_FLASH_ATTN_TYPE_AUTO;
+    g_mtmd = mtmd_init_from_file(g_mmproj_path.c_str(), g_model, mp);
+    if (!g_mtmd) { LOGw("vision projector failed to load; images disabled"); return 1; }
+    LOGi("vision projector loaded in %lld ms", now_ms() - t0);
+    return 0;
+}
+
+/** Progress of the current long step in permille (-1 = unknown). Safe from any thread. */
+extern "C" JNIEXPORT jint JNICALL
+JNI_FN(progress)(JNIEnv *, jobject) { return g_progress.load(); }
+
+/** Asks a running model load / prefill to stop (Retry, timeouts). Safe from any thread. */
+extern "C" JNIEXPORT void JNICALL
+JNI_FN(requestAbort)(JNIEnv *, jobject, jboolean on) { g_abort.store(on); }
+
+/** How the last system prompt was set up: restored from RAM / file or computed, with timings. */
+extern "C" JNIEXPORT jstring JNICALL
+JNI_FN(sysPromptInfo)(JNIEnv *env, jobject) { return env->NewStringUTF(g_sys_info.c_str()); }
+
 extern "C" JNIEXPORT jint JNICALL
 JNI_FN(setToolGrammar)(JNIEnv *env, jobject, jstring jgbnf) {
     g_tool_grammar = jstr(env, jgbnf);
@@ -290,21 +359,50 @@ JNI_FN(visionReady)(JNIEnv *, jobject) {
 
 // Processes the system prompt. If cachePath holds a saved state for exactly these tokens, it is
 // restored instead of recomputed. The Kotlin side changes the path whenever the persona changes.
+static void snapshot_system_prompt(const std::vector<llama_token> &tokens) {
+    g_sys_tokens.clear(); g_sys_state.clear();
+    const size_t n = llama_state_seq_get_size(g_context, 0);
+    if (n == 0 || n > SYS_STATE_RAM_CAP) { g_sys_state.shrink_to_fit(); return; }
+    g_sys_state.resize(n);
+    if (llama_state_seq_get_data(g_context, g_sys_state.data(), n, 0) != n) { g_sys_state.clear(); g_sys_state.shrink_to_fit(); return; }
+    g_sys_tokens = tokens;
+}
+
+// Processes the system prompt. Fastest first: (1) the in-RAM snapshot taken last time (every new
+// chat / turn reset), (2) the state file saved on an earlier launch (keyed by model + settings +
+// prompt hash on the Kotlin side, tokens re-checked here), (3) compute it once and save it.
 extern "C" JNIEXPORT jint JNICALL
 JNI_FN(processSystemPrompt)(JNIEnv *env, jobject, jstring jprompt, jstring jcachePath) {
     reset_long_term_states();
     reset_short_term_states();
     if (g_sampler) common_sampler_reset(g_sampler);
+    g_abort.store(false);
+    const long long t0 = now_ms();
 
     const std::string prompt = chatml("system", jstr(env, jprompt));
     const std::string cache_path = jstr(env, jcachePath);
     const auto tokens = common_tokenize(g_context, prompt, false, true);
     if ((int) tokens.size() > g_n_ctx - OVERFLOW_HEADROOM - 512) {
         LOGe("system prompt too long: %d tokens (n_ctx %d)", (int) tokens.size(), g_n_ctx);
+        g_sys_info = "system prompt too long for the context";
         return 1;
+    }
+    char info[200];
+
+    if (!g_sys_state.empty() && g_sys_tokens == tokens) {
+        if (llama_state_seq_set_data(g_context, g_sys_state.data(), g_sys_state.size(), 0) > 0) {
+            system_prompt_position = current_position = (llama_pos) tokens.size();
+            g_hist = tokens;
+            snprintf(info, sizeof info, "system prompt: %d tokens restored from RAM in %lld ms", (int) tokens.size(), now_ms() - t0);
+            g_sys_info = info;
+            return 0;
+        }
+        llama_memory_clear(llama_get_memory(g_context), false);
+        g_sys_tokens.clear(); g_sys_state.clear();
     }
 
     if (!cache_path.empty() && access(cache_path.c_str(), R_OK) == 0) {
+        g_progress.store(-1);
         std::vector<llama_token> cached(tokens.size() + 8);
         size_t n_loaded = 0;
         const size_t ok = llama_state_seq_load_file(g_context, cache_path.c_str(), 0,
@@ -313,7 +411,10 @@ JNI_FN(processSystemPrompt)(JNIEnv *env, jobject, jstring jprompt, jstring jcach
             std::equal(tokens.begin(), tokens.end(), cached.begin())) {
             system_prompt_position = current_position = (llama_pos) tokens.size();
             g_hist = tokens;
-            LOGi("system prompt restored from cache (%d tokens)", (int) tokens.size());
+            snapshot_system_prompt(tokens);
+            snprintf(info, sizeof info, "system prompt: %d tokens restored from saved cache in %lld ms", (int) tokens.size(), now_ms() - t0);
+            g_sys_info = info;
+            LOGi("%s", info);
             return 0;
         }
         llama_memory_clear(llama_get_memory(g_context), false);
@@ -323,12 +424,32 @@ JNI_FN(processSystemPrompt)(JNIEnv *env, jobject, jstring jprompt, jstring jcach
 
     current_position = 0;
     g_hist.clear();
-    if (decode_tokens(tokens, false)) return 2;
-    system_prompt_position = current_position;
-
-    if (!cache_path.empty()) {
-        llama_state_seq_save_file(g_context, cache_path.c_str(), 0, tokens.data(), tokens.size());
+    g_progress.store(0);
+    g_track_progress = true;
+    const int rc = decode_tokens(tokens, false);
+    g_track_progress = false;
+    if (rc) {
+        g_sys_info = g_abort.load() ? "system prompt: stopped" : "system prompt: decode failed";
+        llama_memory_clear(llama_get_memory(g_context), false);
+        current_position = 0; g_hist.clear();
+        return g_abort.load() ? 9 : 2;
     }
+    system_prompt_position = current_position;
+    const long long t_dec = now_ms() - t0;
+
+    bool saved = false;
+    if (!cache_path.empty()) {
+        const std::string tmp = cache_path + ".tmp";
+        saved = llama_state_seq_save_file(g_context, tmp.c_str(), 0, tokens.data(), tokens.size()) > 0 &&
+                rename(tmp.c_str(), cache_path.c_str()) == 0;
+        if (!saved) unlink(tmp.c_str());
+    }
+    snapshot_system_prompt(tokens);
+    snprintf(info, sizeof info, "system prompt: %d tokens computed in %lld ms (%.1f tok/s); saved for next launch: %s; RAM snapshot: %s",
+             (int) tokens.size(), t_dec, t_dec > 0 ? tokens.size() * 1000.0 / t_dec : 0.0, saved ? "yes" : "NO",
+             g_sys_state.empty() ? "no" : "yes");
+    g_sys_info = info;
+    LOGi("%s", info);
     return 0;
 }
 
@@ -397,6 +518,9 @@ JNI_FN(processPrompt)(JNIEnv *env, jobject, jstring jrole, jstring jtext, jint n
                       jobjectArray images, jintArray widths, jintArray heights) {
     reset_short_term_states();
     if (g_ctx_full) return 3;
+    g_abort.store(false);
+    const long long pf_t0 = now_ms();
+    const llama_pos pf_p0 = current_position;
     const std::string role = jstr(env, jrole);
     const std::string text = chatml(role, jstr(env, jtext)) + gen_prompt(thinking);
 
@@ -412,6 +536,10 @@ JNI_FN(processPrompt)(JNIEnv *env, jobject, jstring jrole, jstring jtext, jint n
         rc = decode_tokens(tokens, true);
     }
     if (rc) return rc;
+    g_pf_tokens = (int) (current_position - pf_p0);
+    g_pf_ms = now_ms() - pf_t0;
+    g_gen_tokens = 0; g_gen_ms = 0; g_gen_start_ms = now_ms();
+    g_turn_drafted = 0; g_turn_accepted = 0;
 
     stop_generation_position = current_position + nPredict;
     assistant_open = true;
@@ -512,9 +640,16 @@ JNI_FN(generateNextToken)(JNIEnv *env, jobject) {
         return nullptr;
     }
 
-    std::vector<llama_token> hist_plus = g_hist;
-    hist_plus.push_back(id);
-    std::vector<llama_token> draft = ngram_draft(hist_plus, g_ngram_n, g_draft_max);
+    // n-gram draft without copying the whole history every token; skipped for the rest of a turn
+    // once drafts are mostly rejected (each rejected draft costs a wider decode + a state rollback)
+    std::vector<llama_token> draft;
+    const bool drafting_pays = g_turn_drafted < 24 || g_turn_accepted * 10 >= g_turn_drafted * 4;
+    if (g_draft_max > 0 && drafting_pays) {
+        g_hist.push_back(id);
+        draft = ngram_draft(g_hist, g_ngram_n, g_draft_max);
+        g_hist.pop_back();
+        if (draft.size() < 2) draft.clear();
+    }
 
     if (current_position + 1 + (int) draft.size() >= g_n_ctx - OVERFLOW_HEADROOM) {
         if (!shift_context()) return nullptr;
@@ -537,6 +672,8 @@ JNI_FN(generateNextToken)(JNIEnv *env, jobject) {
         const int n_acc = (int) ids.size() - 1;
         g_spec_drafted += (long) draft.size();
         g_spec_accepted += n_acc;
+        g_turn_drafted += (int) draft.size();
+        g_turn_accepted += n_acc;
         current_position = start + 1 + n_acc;
         if (!llama_memory_seq_rm(llama_get_memory(g_context), 0, current_position, -1)) {
             LOGe("draft rollback failed; speculative decoding switched off");
@@ -547,6 +684,8 @@ JNI_FN(generateNextToken)(JNIEnv *env, jobject) {
         g_pending = ids.back();
     }
     g_hist.insert(g_hist.end(), emitted.begin(), emitted.end());
+    g_gen_tokens += (int) emitted.size();
+    g_gen_ms = now_ms() - g_gen_start_ms;
 
     std::string piece_out;
     for (auto t : emitted) piece_out += common_token_to_piece(g_context, t);
@@ -591,6 +730,20 @@ JNI_FN(contextUsed)(JNIEnv *, jobject) { return current_position; }
 extern "C" JNIEXPORT jboolean JNICALL
 JNI_FN(contextFull)(JNIEnv *, jobject) { return g_ctx_full; }
 
+/** Last turn: prefill and decode speed. */
+extern "C" JNIEXPORT jstring JNICALL
+JNI_FN(perfStats)(JNIEnv *env, jobject) {
+    char buf[200];
+    snprintf(buf, sizeof buf, "prefill %d tok in %lld ms (%.1f tok/s); decode %d tok in %lld ms (%.1f tok/s); threads %d, batch %d",
+             g_pf_tokens, g_pf_ms, g_pf_ms > 0 ? g_pf_tokens * 1000.0 / g_pf_ms : 0.0,
+             g_gen_tokens, g_gen_ms, g_gen_ms > 0 ? g_gen_tokens * 1000.0 / g_gen_ms : 0.0, g_threads, g_batch_size);
+    return env->NewStringUTF(buf);
+}
+
+/** Last turn's decode speed in tokens/s (0 when unknown). */
+extern "C" JNIEXPORT jdouble JNICALL
+JNI_FN(decodeTps)(JNIEnv *, jobject) { return g_gen_ms > 0 ? g_gen_tokens * 1000.0 / g_gen_ms : 0.0; }
+
 extern "C" JNIEXPORT jstring JNICALL
 JNI_FN(specStats)(JNIEnv *env, jobject) {
     char buf[96];
@@ -605,6 +758,7 @@ JNI_FN(unload)(JNIEnv *, jobject) {
     free_sampler();
     g_batch = common_batch();
     if (g_mtmd) { mtmd_free(g_mtmd); g_mtmd = nullptr; }
+    g_sys_tokens.clear(); g_sys_state.clear(); g_sys_state.shrink_to_fit();
     if (g_context) { llama_free(g_context); g_context = nullptr; }
     if (g_model) { llama_model_free(g_model); g_model = nullptr; }
 }

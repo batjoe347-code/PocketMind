@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: v0.4.0
+  VERSION: v0.4.1
   # PocketMind's built-in brain, bundled into the APK (never committed), all verified by size + SHA-256:
   #  - PocketMind LoRA r1 on Qwen3.5-2B, Q4_K_M (Apache-2.0 base), trained in Colab (training/PocketMind_LoRA_Colab.ipynb), hosted on Google Drive
   #  - Qwen3.5-2B vision projector, Q8_0 (Apache-2.0)          https://huggingface.co/mradermacher/Qwen3.5-2B-GGUF
@@ -133,19 +133,26 @@ jobs:
         run: |
           APK="dist/PocketMind-$VERSION-debug.apk"
           cat > notes.md <<'EOF'
-          PocketMind v0.4.0 (pre-release): self-edit mode, money + crypto, safe downloads. Not phone-tested.
+          PocketMind v0.4.1 (pre-release hotfix): fixes the long "PocketMind is waking up" wait where you could not send anything. Not phone-tested.
 
-          Real in this build:
-          - Secret self-edit mode: a three-finger touch on the chat opens a hidden builder chat. Sign in with your own GitHub account (Device Flow with your own OAuth App client ID, or a fine-grained token); the token is stored only in Keystore-encrypted storage. PocketMind's on-device brain reads repo files, proposes a small change and shows it; you approve it into a new branch + draft PR, approve again to merge, then the app checks the CI build and offers the new APK.
-          - Money: live stock / ETF / index quotes and price history, company profiles, SEC EDGAR filings and reported earnings, market news. Money questions always reach these live sources (reused for about a minute). Free quotes can be ~15 min delayed. SEC endpoints were not reachable from the build machine, so they are unverified.
-          - Crypto: prices, market cap, volume and charts (CoinGecko) plus crypto news (CoinDesk, Cointelegraph). Information only: no trading, wallets or transactions.
-          - Price charts drawn right in the chat.
-          - Safe web downloads: ask in chat or use Settings → Files. The file is downloaded privately, checked against malware hash lists (CIRCL hashlookup, Team Cymru), its real type, risky or double extensions, the EICAR test string and ZIP contents, and saved only where you choose.
-          - Folder index: pick a folder in Settings → Files and PocketMind searches its text files.
-          - Voice input: tap the mic next to the message box. Whisper base (int8, multilingual) runs on the phone via sherpa-onnx; audio never leaves the phone.
-          - Brain: PocketMind LoRA r1 (from v0.3.1), unchanged.
-
-          Still stubs (planned): spoken replies with Piper voices + hands-free mode (Piper voices need a phonemizer; the usual one, espeak-ng, is GPL, so this waits for a licence-clean setup), MCP OAuth 2.1 sign-in, offline ZIM search, live CameraX mode, creative suite and on-device image generator (split packs).
+          What was fixed:
+          - Chat comes first: only the brain and its persona load at startup. The vision projector now loads in the background after the brain is ready (or on your first photo), and the embedder, memory index and folder search start in the background, after chat works.
+          - You can type and send right away: a message sent while PocketMind wakes up is shown as waiting and is sent automatically the moment the brain is ready.
+          - Real progress: the chat shows the startup step (1 of 3: loading the brain, preparing working memory, reading the persona) with a percentage, instead of a fixed line.
+          - Persona reading is done once: its working-memory state is saved on the phone (keyed by brain file, settings and an exact prompt hash) and also kept in RAM, so new chats and later launches reuse it instead of re-reading thousands of tokens. The boot prompt is compacted. The self-edit builder no longer wipes the chat's saved state.
+          - No more silent hangs: a failed load shows a clear message with Retry; a step that makes no progress for 3 minutes says so and offers Retry (which stops the stuck step). Device detection can no longer hold up startup.
+          - Brain files are never recopied on launch when they are already unpacked with the right size; after an app update a quick check compares the start and end of each file instead of copying 1.7 GB again.
+          - Low-memory phones: if the configured working memory cannot be created, PocketMind retries with an 8k context and no speculative decoding; it also starts small when free RAM is low, and retries the brain without memory-mapping if mapping fails.
+          - Developer info shows startup timings (brain load, context, persona: restored or computed, tokens per second) and the log now survives a restart.
+          Faster answers:
+          - Each turn only reads the new message: the persona's cached working memory is reused, and a reply that used thinking no longer forces the whole chat to be re-read on the next turn.
+          - The extra "double-check" pass after lookups is now off by default (it doubled answer time; you can turn it back on in Settings).
+          - Threads use the phone's performance cores only (efficiency cores slowed every step); prompt reading uses a bigger batch (1024 on 6 GB+ phones). Flash attention + q8_0 KV cache stay on, with an automatic fallback where unsupported. Phones are re-tuned once on update.
+          - Speculative decoding switches itself off for the rest of a reply when its guesses keep missing, and no longer copies the whole history for every token.
+          - Lookups stay short: each tool or knowledge result is trimmed to about 1,800 characters and at most 3 tool rounds per question. Greetings, thanks and other small talk skip memory lookup and tools entirely.
+          - Replies stream to the screen as they are generated (redrawn up to ~25 times a second) and are capped at 768 tokens by default (1,536 when thinking).
+          - Developer info shows the last turn's prefill and decode speed in tokens per second.
+          - Brain: PocketMind LoRA r1, unchanged. Everything still runs on the phone: no downloads, no API keys, no credits.
 
           Install: download the APK below on an arm64 Android 8.0+ phone and open it. First launch unpacks the brain once (needs ~2.2 GB free). Debug-signed build.
           Licences: Qwen3.5-2B (Apache-2.0, Qwen team / Alibaba Cloud), bge-small-en-v1.5 (MIT, BAAI), llama.cpp (MIT), Whisper base (MIT, OpenAI), sherpa-onnx (Apache-2.0), ONNX Runtime (MIT), SQLite (public domain), sqlite-vec (MIT/Apache-2.0). See THIRD_PARTY_NOTICES.md.
@@ -153,8 +160,8 @@ jobs:
           sed -i 's/^          //' notes.md
           if gh release view "$VERSION" > /dev/null 2>&1; then
             gh release upload "$VERSION" "$APK" --clobber
-            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (self-edit, money, safe downloads)"
+            gh release edit "$VERSION" --prerelease --notes-file notes.md --title "PocketMind $VERSION (startup hotfix)"
           else
             gh release create "$VERSION" "$APK" --prerelease --target "$GITHUB_SHA" \
-              --title "PocketMind $VERSION (self-edit, money, safe downloads)" --notes-file notes.md
+              --title "PocketMind $VERSION (startup hotfix)" --notes-file notes.md
           fi

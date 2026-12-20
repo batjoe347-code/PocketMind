@@ -42,12 +42,15 @@ object RuntimeTuning {
         val gb = p.totalRamGb
         data class T(val tier: String, val ctx: Int, val batch: Int, val draft: Int, val think: Int, val frames: Int)
         val t = when {
-            gb >= 11.0 -> T("strong", 32768, 512, 6, 1536, 32)   // 12 GB+ phones
-            gb >= 5.5 -> T("standard", 16384, 512, 4, 768, 16)   // 6-8 GB phones
+            gb >= 11.0 -> T("strong", 32768, 1024, 4, 1536, 32)  // 12 GB+ phones
+            gb >= 5.5 -> T("standard", 16384, 1024, 4, 768, 16)  // 6-8 GB phones
             else -> T("light", MIN_CTX, 256, 0, 256, 4)            // 4 GB phones: no speculation, small batch
         }
         // Use the performance cores; leave headroom for the UI. 2..6 threads.
-        val threads = max(2, min(6, if (p.bigCores in 2..p.cpuCores) p.bigCores else p.cpuCores - 2))
+        // Performance cores only: efficiency cores slow every step down to their pace. When the kernel
+        // hides frequencies (all cores look alike), use half the cores.
+        val perf = if (p.bigCores in 2 until p.cpuCores) p.bigCores else p.cpuCores / 2
+        val threads = max(2, min(6, perf))
         val reason = buildString {
             append("%.1f GB RAM -> %s tier. ".format(gb, t.tier))
             append("$threads threads on ${p.bigCores} performance cores, ${t.ctx / 1024}k context (q8_0 KV cache, flash attention), batch ${t.batch}, ")
