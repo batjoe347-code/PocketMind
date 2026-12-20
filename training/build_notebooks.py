@@ -78,7 +78,9 @@ def nb_cells(kind, track=None):
     PM_SHARE = {pm_share}            # share of PocketMind rows (identity, tools, info-gathering drills)
     NEAR_DUP = 0.8               # MinHash Jaccard threshold for near-duplicates
     MAX_CHARS = 7000             # ~2k tokens; longer rows are dropped
-    MAX_SEQ = 2048
+    MAX_SEQ = 1536               # T4 has 15 GB VRAM and Qwen3.5 trains in float32 here; longer rows are left out
+    BATCH = 1                    # rows per GPU step (2 x 2048 tokens ran the T4 out of memory)
+    GRAD_ACC = 16                # effective batch = BATCH x GRAD_ACC = 16
     STREAM_WORKERS = 2           # sources streamed at once, each in its own process (keeps RAM bounded on free Colab)
     WORKER_RAM_MB = 1500         # a source process using more RAM than this is stopped (retried once alone with a small buffer)
     MAX_PER_SOURCE = 600         # cap on rows sampled from any one source
@@ -94,6 +96,7 @@ def nb_cells(kind, track=None):
     SEED = 3407
 
     import os
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")   # less VRAM fragmentation on the T4
     from google.colab import drive
     drive.mount('/content/drive')
     DRIVE = '/content/drive/MyDrive/PocketMind'
@@ -249,7 +252,7 @@ def nb_cells(kind, track=None):
     ds = load_dataset("json", data_files=DATA_PATH, split="train")      # Arrow on disk, not a big Python list
     ds = ds.remove_columns([c for c in ds.column_names if c != "messages"]).map(to_text, remove_columns=["messages"])
     ds = ds.filter(lambda e: len(tok(e["text"]).input_ids) <= MAX_SEQ)
-    TOTAL_STEPS = math.ceil(len(ds) * EPOCHS / 16)
+    TOTAL_STEPS = math.ceil(len(ds) * EPOCHS / (BATCH * GRAD_ACC))
     print(len(ds), "rows fit in", MAX_SEQ, "tokens ->", TOTAL_STEPS, "training steps")
     print(ds[0]["text"][:800])
     ''')
@@ -271,7 +274,7 @@ def nb_cells(kind, track=None):
     if not EXPORT_ONLY:
         timebox = TimeBox(TRAIN_MINUTES)
         trainer = SFTTrainer(model=model, tokenizer=tokenizer, train_dataset=ds, callbacks=[timebox],
-            args=SFTConfig(dataset_text_field="text", per_device_train_batch_size=2, gradient_accumulation_steps=8,
+            args=SFTConfig(dataset_text_field="text", per_device_train_batch_size=BATCH, gradient_accumulation_steps=GRAD_ACC,
                            num_train_epochs=EPOCHS, learning_rate=LR, warmup_steps=30, logging_steps=10, fp16=True,
                            optim="adamw_8bit", lr_scheduler_type="cosine", weight_decay=0.01, seed=SEED,
                            output_dir=CKPT_DIR, save_strategy="steps", save_steps=SAVE_STEPS, save_total_limit=3,
