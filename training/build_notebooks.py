@@ -28,7 +28,7 @@ def nb_cells(kind, track=None):
     if kind == "supreme":
         ents = ENTRIES
         title = "PocketMind Supreme Brain"
-        slug, tracks_py, target, pm_share = "supreme", "None", 40000, 0.17
+        slug, tracks_py, target, pm_share = "supreme", "None", 30000, 0.17
         out_name, data_name = "pocketmind-supreme-q4_k_m.gguf", "supreme_brain.jsonl"
         blurb = (f"**One textbook built from {len(ents)} open sources ({len({e['dataset'] for e in ents})} datasets)** across every topic — the Mega Textbook's "
                  "sources, all five Mega Brain tracks, plus coding, maths, tool calling and reasoning — merged, optimised and checked for repetition, then used to fine-tune PocketMind's brain.")
@@ -50,7 +50,7 @@ def nb_cells(kind, track=None):
     **Run:** Runtime → Change runtime type → **T4 GPU**, then Runtime → Run all, and allow Google Drive. Not run by Hark; check each step's output.
 
     **How it works**
-    1. **Streams every source** in `training/supreme_sources.json` (no full downloads, 8 at a time). Each source contributes a small sampled slice, converted to chat format. Every finished source is cached on Drive, so a disconnect resumes where it stopped.
+    1. **Streams every source** in `training/supreme_sources.json` (no full downloads; 2 at a time, each in its own short-lived process so free Colab's RAM stays bounded, at most 600 rows per source). Each source contributes a small sampled slice, converted to chat format. Every finished source is cached on Drive, so a disconnect resumes where it stopped.
     2. **Optimises the textbook:** drops empty, too-short, over-long, repetitive, refusal ("As an AI language model…") and identity-confused rows (ChatGPT/Claude/Qwen/Llama claims); strips reasoning traces (training uses `enable_thinking=False`); **exact de-dup** on prompt+answer and prompt; **near-duplicate removal** with MinHash/LSH on 5-word shingles; caps any one topic (22% in the Supreme Brain) and any one source; shuffles.
     3. **PocketMind rows (~{int(pm_share*100)}%)**: identity, voice and the app's real tools from the Mega Textbook notebook, plus **drills for every source in `assets/knowledge/catalog.json`**: pick the right source fast, tight `knowledge_search` keywords, two lookups in one turn for two-part questions, one tighter retry then stop, cite `[source, date]`, stop once answered, say what couldn't be checked offline, and point to reference-only sources honestly.
     4. **Trains** a LoRA on Qwen3.5-2B (Unsloth, assistant turns only), **time-boxed to 80 minutes per session**, checkpoints to Drive every 50 steps and **auto-resumes** on the next Run all. It prints how many sessions are left.
@@ -79,8 +79,11 @@ def nb_cells(kind, track=None):
     NEAR_DUP = 0.8               # MinHash Jaccard threshold for near-duplicates
     MAX_CHARS = 7000             # ~2k tokens; longer rows are dropped
     MAX_SEQ = 2048
-    STREAM_WORKERS = 8           # sources streamed in parallel
+    STREAM_WORKERS = 2           # sources streamed at once, each in its own process (keeps RAM bounded on free Colab)
+    WORKER_RAM_MB = 1500         # a source process using more RAM than this is stopped (retried once alone with a small buffer)
+    MAX_PER_SOURCE = 600         # cap on rows sampled from any one source
     SOURCE_SECONDS = 120         # max time spent sampling one source
+    RETRY_FAILED = False         # True = retry sources that failed or were stopped last time
     TRAIN_MINUTES = 80           # time box per Colab session; a checkpoint is saved when it stops
     EPOCHS = 1
     LR = 2e-4
@@ -133,49 +136,58 @@ def nb_cells(kind, track=None):
     ''')
     md("## 1. Build the textbook: stream, clean, de-duplicate, balance, add PocketMind drills")
     code('''
-    import math, time
+    # Memory-bounded build (free Colab has 12.7 GB RAM): each source streams in its own short-lived process,
+    # at most STREAM_WORKERS at a time, straight to Drive ({NAME}_parts/<source>.jsonl); finished sources are skipped
+    # on a re-run. Cleaning + de-dup is one streaming pass over the part files (8-byte hashes + MinHash LSH in RAM,
+    # rows on local disk), balancing works on (source, topic) pairs, and only the final rows are written out.
+    import math, time, gc, glob, resource
     from collections import Counter
     if os.path.exists(DATA_PATH) and not REBUILD_DATA:
-        rows = [json.loads(l) for l in open(DATA_PATH, encoding="utf-8")]
+        n_rows = L._count_lines(DATA_PATH)
         stats = json.load(open(STATS_PATH)) if os.path.exists(STATS_PATH) else {}
-        print("Reusing", DATA_PATH, len(rows), "rows")
+        print("Reusing", DATA_PATH, n_rows, "rows")
     else:
         t0 = time.time()
         target_ext = int(TARGET_ROWS * (1 - PM_SHARE))
-        budget = sum(e["rows"] for e in entries)
+        budget = sum(min(MAX_PER_SOURCE, e["rows"]) for e in entries)
         scale = max(0.3, min(3.0, 1.35 * target_ext / budget))   # sample a bit more than needed; cleaning and de-dup remove some
-        print(f"Streaming {len(entries)} sources (scale {scale:.2f}) ...")
-        ext, report = L.stream_all(entries, PARTS_DIR, workers=STREAM_WORKERS, scale=scale, seed=SEED, time_limit=SOURCE_SECONDS, max_chars=MAX_CHARS)
-        n_streamed = len(ext)
+        print(f"Streaming {len(entries)} sources (scale {scale:.2f}, <= {MAX_PER_SOURCE} rows each) ...")
+        report = L.stream_all(entries, PARTS_DIR, workers=STREAM_WORKERS, scale=scale, max_per_source=MAX_PER_SOURCE,
+                              child_mb=WORKER_RAM_MB, retry_failed=RETRY_FAILED, seed=SEED, time_limit=SOURCE_SECONDS, max_chars=MAX_CHARS)
+        peak_stream = report.pop("_peak_stream_mb", None)
+        n_streamed = sum(v.get("kept", 0) for v in report.values())
+        print(f"Streamed {n_streamed} rows; peak RAM while streaming ~{peak_stream} MB; notebook now {L.rss_mb():.0f} MB")
         # merge earlier PocketMind textbooks on Drive (Mega Textbook + Mega Brain tracks) when present
         merged_files = []
-        if TRACKS is None:
-            import glob
-            for p in [f"{DRIVE}/mega_textbook.jsonl"] + sorted(glob.glob(f"{DRIVE}/brain*_*.jsonl")):
-                if os.path.exists(p):
-                    extra = [json.loads(l) for l in open(p, encoding="utf-8")]
-                    for r in extra:
-                        r.setdefault("topic", "pocketmind" if r.get("source") == "pocketmind" else "mega"); r.setdefault("track", 0)
-                    ext += [r for r in extra if r.get("source") != "pocketmind"]
-                    merged_files.append((os.path.basename(p), len(extra)))
-        qdrop = Counter()
-        clean = []
-        for r in ext:
-            why = L.quality(r["messages"], MAX_CHARS, allow_short=True)
-            if why: qdrop[why] += 1
-            else: clean.append(r)
-        clean, exact_d = L.exact_dedupe(clean)
-        clean, near_d = L.near_dedupe(clean, threshold=NEAR_DUP)
+        def all_rows():
+            yield from L.iter_parts(entries, PARTS_DIR)
+            if TRACKS is None:
+                for p in [f"{DRIVE}/mega_textbook.jsonl"] + sorted(glob.glob(f"{DRIVE}/brain*_*.jsonl")):
+                    if os.path.exists(p):
+                        k = 0
+                        for r in L.iter_jsonl(p):
+                            k += 1
+                            if r.get("source") == "pocketmind": continue
+                            r.setdefault("topic", "mega"); r.setdefault("track", 0)
+                            yield r
+                        merged_files.append((os.path.basename(p), k))
+        TMP = f"/tmp/{NAME}_dedup.jsonl"     # local disk, not RAM
+        meta, drops = L.dedupe_to_disk(all_rows(), TMP, max_chars=MAX_CHARS, threshold=NEAR_DUP)
+        qdrop = {k[8:]: v for k, v in drops.items() if k.startswith("quality_")}
+        exact_d, near_d = drops.get("exact", 0), drops.get("near", 0)
+        print(f"Clean rows after de-dup: {len(meta)} (exact dups {exact_d}, near dups {near_d}); notebook {L.rss_mb():.0f} MB")
         n_topics = len({e["topic"] for e in entries})
         topic_cap = 0.22 if TRACKS is None else (1.0 if n_topics <= 2 else 0.5)
-        clean, capped = L.balance(clean, max_topic_share=topic_cap, max_source_share=0.03 if TRACKS is None else 0.10, seed=SEED)
-        random.Random(SEED).shuffle(clean)
-        trimmed = max(0, len(clean) - target_ext)
-        clean = clean[:target_ext]
+        keep, capped = L.balance_indices(meta, max_topic_share=topic_cap, max_source_share=0.03 if TRACKS is None else 0.10, seed=SEED)
+        trimmed = max(0, len(keep) - target_ext)
+        keep = set(keep[:target_ext])
+        by_src = Counter(meta[i][0] for i in keep)
+        by_topic = Counter(meta[i][1] for i in keep)
+        del meta; gc.collect()
         # PocketMind rows: catalog drills for these tracks + identity/tool rows from the Mega Textbook cell
         H = dict(U=U, call=call, calls=calls, resp=resp, kres=kres, PM_SYS=PM_SYS)
         drills = L.catalog_drills(catalog, H, tracks=TRACKS, reps=8 if TRACKS is None else 6, ref_reps=1, seed=SEED)
-        pm_target = int(len(clean) * PM_SHARE / (1 - PM_SHARE))
+        pm_target = int(len(keep) * PM_SHARE / (1 - PM_SHARE))
         base = [dict(r, topic="pocketmind", track=0) for r in pm_rows]
         n_base = min(len(base), max(pm_target - len(drills), pm_target // 4))
         pm_mix = drills + base[:n_base]
@@ -183,17 +195,26 @@ def nb_cells(kind, track=None):
         while len(pm_mix) < pm_target and pm_mix:            # top up by repeating (at most ~2x) if short
             pm_mix += pm_mix[: pm_target - len(pm_mix)]
         pm_mix = pm_mix[:pm_target]
-        rows = clean + pm_mix
-        random.Random(SEED + 1).shuffle(rows)
-        with open(DATA_PATH, "w", encoding="utf-8") as f:
-            for r in rows: f.write(json.dumps(r, ensure_ascii=False) + "\\n")
-        by_src = Counter(r["source"] for r in rows if r["source"] != "pocketmind")
-        stats = {"name": NAME, "rows": len(rows), "external_rows": len(clean), "pocketmind_rows": len(pm_mix),
+        # final file: the kept lines as raw strings (~100-200 MB for 40k rows) + PocketMind rows, shuffled
+        lines = list(L.select_lines(TMP, keep)) + [json.dumps(r, ensure_ascii=False) for r in pm_mix]
+        n_ext, n_pm = len(keep), len(pm_mix)
+        del drills, base, pm_mix, keep; gc.collect()
+        random.Random(SEED + 1).shuffle(lines)
+        with open(DATA_PATH + ".tmp", "w", encoding="utf-8") as f:
+            for l in lines: f.write(l + "\\n")
+        os.replace(DATA_PATH + ".tmp", DATA_PATH)
+        n_rows = len(lines)
+        del lines; gc.collect()
+        os.remove(TMP)
+        peak_nb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        by_topic["pocketmind"] = by_topic.get("pocketmind", 0) + n_pm
+        stats = {"name": NAME, "rows": n_rows, "external_rows": n_ext, "pocketmind_rows": n_pm,
                  "sources_in_registry": len(entries), "sources_used": len(by_src), "datasets_used": len({s.split(":")[0] for s in by_src}),
-                 "streamed_rows": n_streamed, "merged_textbooks": merged_files, "quality_dropped": dict(qdrop),
+                 "streamed_rows": n_streamed, "merged_textbooks": merged_files, "quality_dropped": qdrop,
                  "exact_duplicates_removed": exact_d, "near_duplicates_removed": near_d, "capped_for_balance": capped, "trimmed_to_target": trimmed,
-                 "rows_per_topic": dict(Counter(r["topic"] for r in rows).most_common()), "rows_per_source": dict(by_src.most_common()),
-                 "failed_sources": {k: v.get("error_msg") for k, v in report.items() if v.get("error")}, "minutes": round((time.time() - t0) / 60, 1)}
+                 "rows_per_topic": dict(by_topic.most_common()), "rows_per_source": dict(by_src.most_common()),
+                 "failed_sources": {k: v.get("error_msg") for k, v in report.items() if v.get("error")},
+                 "peak_ram_mb": {"streaming_total": peak_stream, "notebook": round(peak_nb)}, "minutes": round((time.time() - t0) / 60, 1)}
         json.dump(stats, open(STATS_PATH, "w"), indent=1)
         print("Saved", DATA_PATH)
     if stats:
@@ -204,6 +225,8 @@ def nb_cells(kind, track=None):
         print("rows per topic:", stats["rows_per_topic"])
         print("failed sources:", list(stats["failed_sources"]) or "none")
         print("top sources:", list(stats["rows_per_source"].items())[:15])
+        print("peak RAM (MB):", stats.get("peak_ram_mb"))
+    gc.collect()
     ''')
     md("## 2. Load Qwen3.5-2B and add LoRA adapters")
     code('''
@@ -220,10 +243,11 @@ def nb_cells(kind, track=None):
     tok = getattr(tokenizer, "tokenizer", tokenizer)
     ''')
     code('''
-    from datasets import Dataset
+    from datasets import load_dataset
     def to_text(ex):
         return {"text": tokenizer.apply_chat_template(ex["messages"], tokenize=False, add_generation_prompt=False, enable_thinking=False)}
-    ds = Dataset.from_list([{"messages": r["messages"]} for r in rows]).map(to_text, remove_columns=["messages"])
+    ds = load_dataset("json", data_files=DATA_PATH, split="train")      # Arrow on disk, not a big Python list
+    ds = ds.remove_columns([c for c in ds.column_names if c != "messages"]).map(to_text, remove_columns=["messages"])
     ds = ds.filter(lambda e: len(tok(e["text"]).input_ids) <= MAX_SEQ)
     TOTAL_STEPS = math.ceil(len(ds) * EPOCHS / 16)
     print(len(ds), "rows fit in", MAX_SEQ, "tokens ->", TOTAL_STEPS, "training steps")

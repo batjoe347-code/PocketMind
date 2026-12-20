@@ -473,13 +473,25 @@ def quality(m, max_chars=7000, allow_short=False):
     return None
 
 
-# ---------------------------------------------------------------- streaming
-def stream_entry(entry, n, seed=3407, max_tries_factor=8, time_limit=150, buffer=1000, max_chars=7000):
-    """Stream one registry entry and return (rows, stats)."""
+# ---------------------------------------------------------------- streaming (memory-bounded)
+# Free Colab has 12.7 GB of RAM. Streaming 8 sources at once in one process (arrow row groups + shuffle buffers)
+# crashed it, so every source now streams in its own short-lived forked process (at most 2 at a time), writes its
+# rows straight to <parts_dir>/<slug>.jsonl and exits, which hands all of its memory back. A watchdog kills a child
+# that grows past its RAM cap or runs too long, and kills the biggest child if free system RAM gets low.
+import zlib, gc
+
+
+def _seed_for(entry, seed):
+    return seed + zlib.crc32(entry["key"].encode()) % 1000
+
+
+def stream_entry(entry, n, seed=3407, max_tries_factor=8, time_limit=150, buffer=200, max_chars=7000, sink=None):
+    """Stream one registry entry. Rows go to sink(row) when given (nothing is kept in RAM), else are returned."""
     from datasets import load_dataset
-    random.seed(seed + hash(entry["key"]) % 1000)
+    random.seed(_seed_for(entry, seed))
     stats = Counter()
-    rows = []
+    rows = [] if sink is None else None
+    kept = 0
     t0 = time.time()
     try:
         ds = load_dataset(entry["dataset"], entry.get("config"), split=entry["split"], streaming=True)
@@ -489,6 +501,7 @@ def stream_entry(entry, n, seed=3407, max_tries_factor=8, time_limit=150, buffer
             if stats["tried"] > n * max_tries_factor or time.time() - t0 > time_limit:
                 break
             m = convert(entry, r)
+            del r
             if not m:
                 stats["unconvertible"] += 1
                 continue
@@ -496,46 +509,171 @@ def stream_entry(entry, n, seed=3407, max_tries_factor=8, time_limit=150, buffer
             if why:
                 stats[why] += 1
                 continue
-            rows.append({"messages": m, "source": entry["key"], "topic": entry["topic"], "track": entry["track"]})
-            if len(rows) >= n:
+            row = {"messages": m, "source": entry["key"], "topic": entry["topic"], "track": entry["track"]}
+            if sink is None:
+                rows.append(row)
+            else:
+                sink(row)
+            kept += 1
+            if kept >= n:
                 break
     except Exception as e:
         stats["error"] = 1
         stats["error_msg"] = repr(e)[:200]
-    stats["kept"] = len(rows)
+    stats["kept"] = kept
     stats["seconds"] = round(time.time() - t0)
     return rows, stats
 
 
-def stream_all(entries, parts_dir, workers=8, scale=1.0, **kw):
-    """Stream many entries in parallel; each finished source is saved to parts_dir/<slug>.jsonl so a crash resumes."""
-    import concurrent.futures as cf
-    os.makedirs(parts_dir, exist_ok=True)
-    out, report, lock = [], {}, threading.Lock()
+def _child(entry, n, part_path, kw):
+    """Runs in a forked process: stream one source to part_path.tmp, then rename (only on success)."""
+    tmp = part_path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        _, st = stream_entry(entry, n, sink=lambda r: f.write(json.dumps(r, ensure_ascii=False) + "\n"), **kw)
+    json.dump(dict(st), open(part_path + ".stats.json", "w"))
+    if st.get("error"):
+        os.remove(tmp)
+    else:
+        os.replace(tmp, part_path)
 
-    def one(e):
+
+def _count_lines(p):
+    with open(p, "rb") as f:
+        return sum(1 for _ in f)
+
+
+def rss_mb():
+    import psutil
+    return psutil.Process().memory_info().rss / 2**20
+
+
+def stream_all(entries, parts_dir, workers=2, scale=1.0, max_per_source=600, child_mb=1500, min_free_mb=3000,
+               retry_failed=False, verbose=True, **kw):
+    """Stream every entry to parts_dir/<slug>.jsonl, one forked process per source, at most `workers` at a time.
+
+    Resumable: a source whose part file exists is skipped; a source that failed (error, RAM cap, hang) leaves
+    <slug>.skip and is skipped next time unless retry_failed=True. Sources killed for RAM get one more try alone
+    with a smaller shuffle buffer and double the cap. Returns {key: stats}; no rows are held in memory.
+    """
+    import multiprocessing as mp, psutil
+    os.makedirs(parts_dir, exist_ok=True)
+    ctx = mp.get_context("fork")
+    time_limit = kw.get("time_limit", 150)
+    report, done = {}, 0
+    todo = []
+    for e in entries:
         p = f"{parts_dir}/{e['slug']}.jsonl"
         if os.path.exists(p):
-            rows = [json.loads(l) for l in open(p, encoding="utf-8")]
-            return e, rows, {"kept": len(rows), "cached": 1}
-        rows, st = stream_entry(e, max(5, int(e["rows"] * scale)), **kw)
-        if not st.get("error"):
-            with open(p + ".tmp", "w", encoding="utf-8") as f:
-                for r in rows:
-                    f.write(json.dumps(r, ensure_ascii=False) + "\n")
-            os.replace(p + ".tmp", p)
-        return e, rows, st
+            report[e["key"]] = {"kept": _count_lines(p), "cached": 1}
+        elif os.path.exists(p[:-6] + ".skip") and not retry_failed:
+            report[e["key"]] = {"kept": 0, "error": 1, "error_msg": open(p[:-6] + ".skip").read().strip()[:200], "cached": 1}
+        else:
+            todo.append(e)
+    if verbose:
+        print(f"{len(entries) - len(todo)} sources already on Drive, {len(todo)} to stream ({workers} at a time)", flush=True)
 
-    with cf.ThreadPoolExecutor(workers) as ex:
-        futs = [ex.submit(one, e) for e in entries]
-        for i, fu in enumerate(cf.as_completed(futs), 1):
-            e, rows, st = fu.result()
-            with lock:
-                out += rows
-                report[e["key"]] = dict(st)
-            flag = "!!" if st.get("error") else "  "
-            print(f"{flag}[{i:3d}/{len(entries)}] {e['key'][:58]:58s} kept {st.get('kept', 0):4d}" + (f"  {st.get('error_msg', '')}" if st.get("error") else ""), flush=True)
-    return out, report
+    def run(queue, nworkers, cap_mb, extra_kw, label):
+        nonlocal done
+        running, oom = {}, []
+        peak_total = 0
+        queue = list(queue)
+        while queue or running:
+            while queue and len(running) < nworkers:
+                e = queue.pop(0)
+                n = max(5, min(max_per_source, int(e["rows"] * scale)))
+                p = f"{parts_dir}/{e['slug']}.jsonl"
+                for stale in (p + ".tmp", p[:-6] + ".skip"):
+                    if os.path.exists(stale):
+                        os.remove(stale)
+                pr = ctx.Process(target=_child, args=(e, n, p, dict(kw, **extra_kw)), daemon=True)
+                pr.start()
+                running[pr.pid] = (pr, e, time.time())
+            time.sleep(0.5)
+            vm_free = psutil.virtual_memory().available / 2**20
+            usage = {}
+            for pid, (pr, e, t0) in list(running.items()):
+                try:
+                    usage[pid] = psutil.Process(pid).memory_full_info().uss / 2**20
+                except Exception:
+                    usage[pid] = 0
+            peak_total = max(peak_total, rss_mb() + sum(usage.values()))
+            kill = {}
+            for pid, (pr, e, t0) in running.items():
+                if usage.get(pid, 0) > cap_mb:
+                    kill[pid] = f"ram: child used {usage[pid]:.0f} MB > {cap_mb} MB cap"
+                elif time.time() - t0 > time_limit + 120:
+                    kill[pid] = f"timeout: no finish after {time_limit + 120}s"
+            if vm_free < min_free_mb and running and not kill:
+                big = max(running, key=lambda q: usage.get(q, 0))
+                kill[big] = f"ram: system free RAM {vm_free:.0f} MB < {min_free_mb} MB"
+            for pid, why in kill.items():
+                pr, e, t0 = running[pid]
+                pr.kill()
+                pr.join(5)
+                if why.startswith("ram") and label == "main":
+                    oom.append(e)
+                open(f"{parts_dir}/{e['slug']}.skip", "w").write(why)
+                tmp = f"{parts_dir}/{e['slug']}.jsonl.tmp"
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                report[e["key"]] = {"kept": 0, "error": 1, "error_msg": why}
+                done += 1
+                if verbose:
+                    print(f"!![{done:3d}/{len(todo)}] {e['key'][:58]:58s} killed ({why})", flush=True)
+                del running[pid]
+            for pid, (pr, e, t0) in list(running.items()):
+                if pr.is_alive():
+                    continue
+                pr.join()
+                p = f"{parts_dir}/{e['slug']}.jsonl"
+                try:
+                    st = json.load(open(p + ".stats.json"))
+                except Exception:
+                    st = {"error": 1, "error_msg": f"child exited with code {pr.exitcode}"}
+                if os.path.exists(p):
+                    st["kept"] = _count_lines(p)
+                else:
+                    st["error"] = 1
+                    open(p[:-6] + ".skip", "w").write(str(st.get("error_msg", "failed")))
+                report[e["key"]] = st
+                done += 1
+                if verbose:
+                    flag = "!!" if st.get("error") else "  "
+                    print(f"{flag}[{done:3d}/{len(todo)}] {e['key'][:58]:58s} kept {st.get('kept', 0):4d} in {time.time() - t0:4.0f}s"
+                          + (f"  {st.get('error_msg', '')}" if st.get("error") else ""), flush=True)
+                del running[pid]
+            if verbose and running and int(time.time()) % 60 == 0:
+                print(f"   ... RAM: notebook {rss_mb():.0f} MB + workers {sum(usage.values()):.0f} MB, system free {vm_free:.0f} MB", flush=True)
+        gc.collect()
+        return oom, peak_total
+
+    oom, peak = run(todo, workers, child_mb, {}, "main")
+    if oom:
+        if verbose:
+            print(f"Retrying {len(oom)} source(s) that hit the RAM cap, one at a time with a small buffer", flush=True)
+        done -= len(oom)
+        _, peak2 = run(oom, 1, child_mb * 2, {"buffer": 20}, "retry")
+        peak = max(peak, peak2)
+    report["_peak_stream_mb"] = round(peak)
+    return report
+
+
+def iter_parts(entries, parts_dir):
+    """Yield rows from every saved part file, one line at a time."""
+    for e in entries:
+        p = f"{parts_dir}/{e['slug']}.jsonl"
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        yield json.loads(line)
+
+
+def iter_jsonl(path):
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                yield json.loads(line)
 
 
 # ---------------------------------------------------------------- de-duplication
@@ -584,6 +722,90 @@ def near_dedupe(rows, threshold=0.8, num_perm=64, field="user", skip_sources=("p
         lsh.insert(str(i), mh)
         out.append(r)
     return out, dropped
+
+
+def _h64(s):
+    return int.from_bytes(hashlib.blake2b(s.encode("utf-8"), digest_size=8).digest(), "little")
+
+
+def _minhash(text, num_perm):
+    from datasketch import MinHash
+    sh = _shingles(text[:4000])
+    if len(sh) < 3:
+        return None
+    mh = MinHash(num_perm=num_perm)
+    mh.update_batch([s.encode("utf-8") for s in sh])
+    return mh
+
+
+def dedupe_to_disk(row_iter, out_path, max_chars=7000, threshold=0.8, num_perm=64, skip_sources=("pocketmind",)):
+    """One pass over the rows: quality check, exact de-dup (8-byte hashes) and MinHash/LSH near-dup on the prompt.
+
+    Kept rows are written to out_path as they arrive; only small hashes, the LSH index and (source, topic) per
+    kept row stay in RAM. Returns (meta list of (source, topic), Counter of drop reasons).
+    """
+    from datasketch import MinHashLSH
+    lsh = MinHashLSH(threshold=threshold, num_perm=num_perm)
+    seen = set()
+    meta, drops = [], Counter()
+    with open(out_path, "w", encoding="utf-8") as out:
+        for r in row_iter:
+            m = r.get("messages")
+            why = quality(m, max_chars, allow_short=True)
+            if why:
+                drops["quality_" + why] += 1
+                continue
+            src = r.get("source")
+            u = norm(first_user(m))[:3000]
+            h = _h64(u + "||" + norm(m[-1]["content"])[:500])
+            hp = _h64(u)
+            if h in seen or (hp in seen and src not in skip_sources):
+                drops["exact"] += 1
+                continue
+            seen.add(h)
+            if src not in skip_sources:
+                seen.add(hp)
+                mh = _minhash(first_user(m), num_perm)
+                if mh is not None:
+                    if lsh.query(mh):
+                        drops["near"] += 1
+                        continue
+                    lsh.insert(str(len(meta)), mh)
+            out.write(json.dumps({"messages": m, "source": src, "topic": r.get("topic", "mega"), "track": r.get("track", 0)}, ensure_ascii=False) + "\n")
+            meta.append((src, r.get("topic", "mega")))
+    del lsh, seen
+    gc.collect()
+    return meta, drops
+
+
+def balance_indices(meta, max_topic_share=0.22, max_source_share=0.03, seed=3407):
+    """balance() on (source, topic) pairs: returns the indices to keep (PocketMind rows are never capped)."""
+    rng = random.Random(seed)
+    idx = list(range(len(meta)))
+    rng.shuffle(idx)
+    n = max(1, sum(1 for s, _ in meta if s != "pocketmind"))
+    t_cap, s_cap = int(max_topic_share * n), max(40, int(max_source_share * n))
+    tc, sc, keep, cut = Counter(), Counter(), [], 0
+    for i in idx:
+        s, t = meta[i]
+        if s == "pocketmind":
+            keep.append(i)
+            continue
+        if tc[t] >= t_cap or sc[s] >= s_cap:
+            cut += 1
+            continue
+        tc[t] += 1
+        sc[s] += 1
+        keep.append(i)
+    return keep, cut
+
+
+def select_lines(path, wanted):
+    """Yield the raw JSON lines of `path` whose 0-based line numbers are in the set `wanted`."""
+    with open(path, encoding="utf-8") as f:
+        for i, line in enumerate(f):
+            if i in wanted:
+                yield line.rstrip("\n")
 
 
 def balance(rows, max_topic_share=0.22, max_source_share=0.03, seed=3407):
