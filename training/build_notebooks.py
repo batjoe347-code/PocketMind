@@ -53,8 +53,8 @@ def nb_cells(kind, track=None):
     1. **Streams every source** in `training/supreme_sources.json` (no full downloads; 2 at a time, each in its own short-lived process so free Colab's RAM stays bounded, at most 600 rows per source). Each source contributes a small sampled slice, converted to chat format. Every finished source is cached on Drive, so a disconnect resumes where it stopped.
     2. **Optimises the textbook:** drops empty, too-short, over-long, repetitive, refusal ("As an AI language model…") and identity-confused rows (ChatGPT/Claude/Qwen/Llama claims); strips reasoning traces (training uses `enable_thinking=False`); **exact de-dup** on prompt+answer and prompt; **near-duplicate removal** with MinHash/LSH on 5-word shingles; caps any one topic (22% in the Supreme Brain) and any one source; shuffles.
     3. **PocketMind rows (~{int(pm_share*100)}%)**: identity, voice and the app's real tools from the Mega Textbook notebook, plus **drills for every source in `assets/knowledge/catalog.json`**: pick the right source fast, tight `knowledge_search` keywords, two lookups in one turn for two-part questions, one tighter retry then stop, cite `[source, date]`, stop once answered, say what couldn't be checked offline, and point to reference-only sources honestly.
-    4. **Trains** a LoRA on Qwen3.5-2B (Unsloth, assistant turns only), **time-boxed to 330 minutes per session**, checkpoints to Drive every 50 steps and **auto-resumes** on the next Run all. It prints how many sessions are left.
-    5. **Exports** `MyDrive/PocketMind/{out_name}` (GGUF Q4_K_M + SHA-256) once training finishes. If the runtime dies after training, set `EXPORT_ONLY = True` and Run all.
+    4. **Trains** a LoRA on Qwen3.5-2B (Unsloth, assistant turns only) **as a background process**, so it keeps going when the tab is idle; time-boxed to 330 minutes per session, checkpoints to Drive every 50 steps and **auto-resumes** on the next Run all. The *Progress* cell shows the step, loss and time left.
+    5. **Exports** `MyDrive/PocketMind/{out_name}` (GGUF Q4_K_M + `.sha256`) automatically once training finishes. If the runtime dies after training, set `EXPORT_ONLY = True` and Run all.
 
     **Saved to Drive (`MyDrive/PocketMind/`):** `{data_name}` (the textbook), `{slug}_stats.json` (sources used, rows per source/topic, duplicates removed), `{slug}_parts/`, `{slug}_checkpoints/`, `{slug}_lora_adapter/`, `{out_name}`.
 
@@ -231,108 +231,47 @@ def nb_cells(kind, track=None):
         print("peak RAM (MB):", stats.get("peak_ram_mb"))
     gc.collect()
     ''')
-    md("## 2. Load Qwen3.5-2B and add LoRA adapters")
+    md("## 2. Train in the background (keeps going when the tab is idle), then export GGUF to Drive")
     code('''
-    from unsloth import FastLanguageModel
-    import glob
-    if EXPORT_ONLY and os.path.exists(ADAPTER_DIR):
-        model, tokenizer = FastLanguageModel.from_pretrained(ADAPTER_DIR, max_seq_length=MAX_SEQ, load_in_4bit=True)
-        print("Loaded saved adapter from", ADAPTER_DIR)
+    # Training runs as a background process (training/supreme_train.py): a notebook cell running trainer.train()
+    # stalled whenever no browser was attached. It checkpoints to Drive every SAVE_STEPS steps, resumes from the newest
+    # checkpoint, and once the last step is done it exports the GGUF + SHA-256 to Drive. Re-running this cell is safe.
+    import subprocess, psutil, gc
+    gc.collect()
+    STATUS_PATH = f"{DRIVE}/{NAME}_train_status.json"
+    LOG_PATH = f"/content/{NAME}_train.log"
+    cfg = dict(NAME=NAME, DATA_PATH=DATA_PATH, DRIVE=DRIVE, CKPT_DIR=CKPT_DIR, ADAPTER_DIR=ADAPTER_DIR, GGUF_NAME=GGUF_NAME,
+               STATUS_PATH=STATUS_PATH, MAX_SEQ=MAX_SEQ, BATCH=BATCH, GRAD_ACC=GRAD_ACC, EPOCHS=EPOCHS, LR=LR, SAVE_STEPS=SAVE_STEPS,
+               SEED=SEED, TRAIN_MINUTES=TRAIN_MINUTES, EXPORT_ONLY=EXPORT_ONLY, FORCE_EXPORT=FORCE_EXPORT, PM_SYS=PM_SYS)
+    json.dump(cfg, open(f"/content/{NAME}_train_cfg.json", "w"))
+    running = [p for p in psutil.process_iter(["cmdline"]) if "supreme_train.py" in " ".join(p.info["cmdline"] or [])]
+    if os.path.exists(f"{DRIVE}/{GGUF_NAME}") and not (EXPORT_ONLY or FORCE_EXPORT):
+        print("Already exported:", f"{DRIVE}/{GGUF_NAME}", os.path.getsize(f"{DRIVE}/{GGUF_NAME}"), "bytes")
+    elif running:
+        print("Training is already running in the background (pid", running[0].pid, ")")
     else:
-        model, tokenizer = FastLanguageModel.from_pretrained("unsloth/Qwen3.5-2B", max_seq_length=MAX_SEQ, load_in_4bit=True)
-        model = FastLanguageModel.get_peft_model(model, r=16, lora_alpha=32, lora_dropout=0,
-            target_modules=["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"],
-            use_gradient_checkpointing="unsloth", random_state=SEED)
-    tok = getattr(tokenizer, "tokenizer", tokenizer)
+        TRAIN_PROC = subprocess.Popen(f"nohup {sys.executable} -u PocketMind/training/supreme_train.py /content/{NAME}_train_cfg.json >> {LOG_PATH} 2>&1 &",
+                                      shell=True, cwd="/content")
+        print("Started training in the background. Log:", LOG_PATH, "| status on Drive:", STATUS_PATH)
+        print("Run the next cell any time to see progress; you can leave this tab.")
     ''')
+    md("## 3. Progress (run this cell again any time)")
     code('''
-    from datasets import load_dataset
-    def to_text(ex):
-        return {"text": tokenizer.apply_chat_template(ex["messages"], tokenize=False, add_generation_prompt=False, enable_thinking=False)}
-    ds = load_dataset("json", data_files=DATA_PATH, split="train")      # Arrow on disk, not a big Python list
-    ds = ds.remove_columns([c for c in ds.column_names if c != "messages"]).map(to_text, remove_columns=["messages"])
-    ds = ds.filter(lambda e: len(tok(e["text"]).input_ids) <= MAX_SEQ)
-    TOTAL_STEPS = math.ceil(len(ds) * EPOCHS / (BATCH * GRAD_ACC))
-    print(len(ds), "rows fit in", MAX_SEQ, "tokens ->", TOTAL_STEPS, "training steps")
-    print(ds[0]["text"][:800])
-    ''')
-    md("## 3. Train (checkpoints to Drive every 50 steps, auto-resume, 330-minute time box)")
-    code('''
-    from trl import SFTTrainer, SFTConfig
-    from transformers import TrainerCallback
-
-    class TimeBox(TrainerCallback):
-        def __init__(self, minutes): self.limit, self.t0, self.s0 = minutes * 60, None, 0
-        def on_train_begin(self, args, state, control, **kw): self.t0, self.s0 = time.time(), state.global_step
-        def on_step_end(self, args, state, control, **kw):
-            if time.time() - self.t0 > self.limit:
-                print(f"Time box of {TRAIN_MINUTES} min reached at step {state.global_step}; saving and stopping.")
-                control.should_save = True; control.should_training_stop = True
-            return control
-
-    TRAINING_DONE = False
-    if not EXPORT_ONLY:
-        timebox = TimeBox(TRAIN_MINUTES)
-        trainer = SFTTrainer(model=model, tokenizer=tokenizer, train_dataset=ds, callbacks=[timebox],
-            args=SFTConfig(dataset_text_field="text", per_device_train_batch_size=BATCH, gradient_accumulation_steps=GRAD_ACC,
-                           num_train_epochs=EPOCHS, learning_rate=LR, warmup_steps=30, logging_steps=10, fp16=True,
-                           optim="adamw_8bit", lr_scheduler_type="cosine", weight_decay=0.01, seed=SEED,
-                           output_dir=CKPT_DIR, save_strategy="steps", save_steps=SAVE_STEPS, save_total_limit=3,
-                           report_to="none", max_seq_length=MAX_SEQ))
-        try:
-            from unsloth.chat_templates import train_on_responses_only
-            trainer = train_on_responses_only(trainer, instruction_part="<|im_start|>user\\n", response_part="<|im_start|>assistant\\n")
-            print("Training on assistant turns only")
-        except Exception as e:
-            print("train_on_responses_only unavailable, training on full text:", repr(e))
-        ckpts = sorted(glob.glob(f"{CKPT_DIR}/checkpoint-*"), key=lambda p: int(p.rsplit("-", 1)[1]))
-        print("Resuming from", ckpts[-1] if ckpts else "scratch")
-        trainer.train(resume_from_checkpoint=ckpts[-1] if ckpts else None)
-        step, total = trainer.state.global_step, trainer.state.max_steps
-        TRAINING_DONE = step >= total
-        model.save_pretrained(ADAPTER_DIR); tokenizer.save_pretrained(ADAPTER_DIR)
-        done_now = max(1, step - timebox.s0); per_step = (time.time() - timebox.t0) / done_now
-        left = max(0, total - step); sessions_left = math.ceil(left * per_step / (TRAIN_MINUTES * 60)) if left else 0
-        print(f"Adapter saved to {ADAPTER_DIR}. Step {step} of {total} ({100*step/total:.0f}%), {per_step:.1f} s/step.")
-        print("TRAINING FINISHED - exporting below." if TRAINING_DONE else
-              f"Not finished: about {sessions_left} more session(s). Next time just Run all again; it resumes from the last checkpoint.")
-    ''')
-    md("## 4. Quick check (non-fatal)")
-    code('''
-    try:
-        FastLanguageModel.for_inference(model)
-        tests = ["Who are you, and do I need credits to use you?", "What are the side effects of ibuprofen?",
-                 "Two quick ones: weather in Tokyo tomorrow, and the EUR to USD rate?", "Explain the 'risk vs reward' pattern in game design in two sentences."]
-        for t in tests:
-            u = "[Now: Sat 2026-12-19 14:00 PST]\\n[Device: Google Pixel 8, 8 GB RAM, 3.1 GB free RAM, 40.2 GB free storage, battery 80%, thermal none, network unmetered]\\n" + t
-            msgs = [{"role": "system", "content": PM_SYS}, {"role": "user", "content": u}]
-            prompt = tokenizer.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False, enable_thinking=False)
-            ids = tok(prompt, return_tensors="pt").input_ids.to("cuda")
-            out = model.generate(input_ids=ids, max_new_tokens=160, do_sample=False)
-            print("Q:", t); print("A:", tok.decode(out[0][ids.shape[1]:], skip_special_tokens=True).strip()); print("-" * 60)
-    except Exception as e:
-        print("Quick check skipped (non-fatal):", repr(e))
-    ''')
-    md("## 5. Merge and export GGUF Q4_K_M to Drive (runs once training has finished)")
-    code(f'''
-    import shutil, hashlib
-    if TRAINING_DONE or EXPORT_ONLY or FORCE_EXPORT:
-        model.save_pretrained_gguf("pocketmind-{slug}-gguf", tokenizer, quantization_method="q4_k_m")
-        # Unsloth writes the files to "<dir>_gguf/"; look in both
-        ggufs = [f for f in glob.glob("pocketmind-{slug}-gguf*/*.gguf") if "mmproj" not in f.lower()]
-        src = max(ggufs, key=os.path.getsize)
-        dst = f"{{DRIVE}}/{{GGUF_NAME}}"
-        shutil.copy(src, dst)
-        h = hashlib.sha256()
-        with open(dst, "rb") as f:
-            for b in iter(lambda: f.read(1 << 24), b""): h.update(b)
-        open(f"{{DRIVE}}/{{GGUF_NAME}}.sha256", "w").write(h.hexdigest() + "  " + GGUF_NAME + "\\n")
-        print("Saved", dst, os.path.getsize(dst), "bytes"); print("SHA-256", h.hexdigest())
+    import time
+    time.sleep(20)
+    if os.path.exists(STATUS_PATH):
+        st = json.load(open(STATUS_PATH))
+        st.pop("traceback", None) if st.get("state") != "error" else None
+        print(json.dumps({k: v for k, v in st.items() if k != "quick_check"}, indent=1))
+    print("--- last log lines ---")
+    if os.path.exists(LOG_PATH):
+        lines = open(LOG_PATH, encoding="utf-8", errors="replace").read().splitlines()
+        print("\\n".join(l[-300:] for l in lines[-15:]))
     else:
-        print("Training not finished yet, so no export this session. Run all again in a new session to continue.")
+        print("no log yet")
     ''')
     md(f'''
-    ## 6. Put it into PocketMind
+    ## 4. Put it into PocketMind
     - **Try it on your phone:** download `{out_name}` from Drive → Settings → Brain → *Use a custom .gguf file*. The LoRA only changes text weights, so the built-in vision projector keeps working.
     - **Ship it in the APK:** share the file (anyone with the link) or upload it, then put its URL, size and SHA-256 in the `MODELS:` line of `.github/workflows/android.yml`.
     - **Retrain or resize:** change `TARGET_ROWS` / `PM_SHARE`, set `REBUILD_DATA = True` (cached sources in `{slug}_parts/` are reused), delete `{slug}_checkpoints/` for a fresh run, and Run all.
