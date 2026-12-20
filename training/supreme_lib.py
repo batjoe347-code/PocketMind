@@ -475,9 +475,10 @@ def quality(m, max_chars=7000, allow_short=False):
 
 # ---------------------------------------------------------------- streaming (memory-bounded)
 # Free Colab has 12.7 GB of RAM. Streaming 8 sources at once in one process (arrow row groups + shuffle buffers)
-# crashed it, so every source now streams in its own short-lived forked process (at most 2 at a time), writes its
-# rows straight to <parts_dir>/<slug>.jsonl and exits, which hands all of its memory back. A watchdog kills a child
-# that grows past its RAM cap or runs too long, and kills the biggest child if free system RAM gets low.
+# crashed it, so every source now streams in its own short-lived process (at most 2 at a time), writes its
+# rows straight to <parts_dir>/<slug>.jsonl and exits, which hands all of its memory back. Workers are fresh Python
+# processes (supreme_worker.py), not forks: forking the multi-threaded Colab kernel deadlocked every child.
+# A watchdog stops a worker that grows past its RAM cap or runs too long, and the biggest one if free RAM gets low.
 import zlib, gc
 
 
@@ -548,16 +549,18 @@ def rss_mb():
 
 
 def stream_all(entries, parts_dir, workers=2, scale=1.0, max_per_source=600, child_mb=1500, min_free_mb=3000,
-               retry_failed=False, verbose=True, **kw):
-    """Stream every entry to parts_dir/<slug>.jsonl, one forked process per source, at most `workers` at a time.
+               retry_failed=False, verbose=True, log_dir="/tmp/pm_workers", **kw):
+    """Stream every entry to parts_dir/<slug>.jsonl, one fresh Python process per source, at most `workers` at a time.
 
     Resumable: a source whose part file exists is skipped; a source that failed (error, RAM cap, hang) leaves
-    <slug>.skip and is skipped next time unless retry_failed=True. Sources killed for RAM get one more try alone
+    <slug>.failed and is skipped next time unless retry_failed=True. Sources stopped for RAM get one more try alone
     with a smaller shuffle buffer and double the cap. Returns {key: stats}; no rows are held in memory.
+    Worker logs (errors, tracebacks) go to log_dir/<slug>.log.
     """
-    import multiprocessing as mp, psutil
+    import subprocess, sys, psutil
     os.makedirs(parts_dir, exist_ok=True)
-    ctx = mp.get_context("fork")
+    os.makedirs(log_dir, exist_ok=True)
+    worker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "supreme_worker.py")
     time_limit = kw.get("time_limit", 150)
     report, done = {}, 0
     todo = []
@@ -565,84 +568,110 @@ def stream_all(entries, parts_dir, workers=2, scale=1.0, max_per_source=600, chi
         p = f"{parts_dir}/{e['slug']}.jsonl"
         if os.path.exists(p):
             report[e["key"]] = {"kept": _count_lines(p), "cached": 1}
-        elif os.path.exists(p[:-6] + ".skip") and not retry_failed:
-            report[e["key"]] = {"kept": 0, "error": 1, "error_msg": open(p[:-6] + ".skip").read().strip()[:200], "cached": 1}
+        elif os.path.exists(p[:-6] + ".failed") and not retry_failed:
+            report[e["key"]] = {"kept": 0, "error": 1, "error_msg": open(p[:-6] + ".failed").read().strip()[:200], "cached": 1}
         else:
             todo.append(e)
     if verbose:
         print(f"{len(entries) - len(todo)} sources already on Drive, {len(todo)} to stream ({workers} at a time)", flush=True)
 
+    def tail(path, n=300):
+        try:
+            with open(path, "rb") as f:
+                f.seek(0, 2); f.seek(max(0, f.tell() - 4000))
+                lines = [l for l in f.read().decode("utf-8", "replace").splitlines() if l.strip()]
+            return (lines[-1] if lines else "")[-n:]
+        except Exception:
+            return ""
+
+    def tree_uss(pid):
+        try:
+            pr = psutil.Process(pid)
+            total = 0
+            for q in [pr] + pr.children(recursive=True):
+                try:
+                    total += q.memory_full_info().uss
+                except Exception:
+                    pass
+            return total / 2**20
+        except Exception:
+            return 0
+
     def run(queue, nworkers, cap_mb, extra_kw, label):
         nonlocal done
         running, oom = {}, []
-        peak_total = 0
+        peak_total, last_beat = 0, time.time()
         queue = list(queue)
         while queue or running:
             while queue and len(running) < nworkers:
                 e = queue.pop(0)
                 n = max(5, min(max_per_source, int(e["rows"] * scale)))
                 p = f"{parts_dir}/{e['slug']}.jsonl"
-                for stale in (p + ".tmp", p[:-6] + ".skip"):
+                for stale in (p + ".tmp", p[:-6] + ".failed", p[:-6] + ".skip"):
                     if os.path.exists(stale):
                         os.remove(stale)
-                pr = ctx.Process(target=_child, args=(e, n, p, dict(kw, **extra_kw)), daemon=True)
-                pr.start()
+                argf = f"{log_dir}/{e['slug']}.args.json"
+                json.dump({"entry": e, "n": n, "part": p, "kw": dict(kw, **extra_kw)}, open(argf, "w"))
+                log = open(f"{log_dir}/{e['slug']}.log", "w")
+                pr = subprocess.Popen([sys.executable, "-u", worker, argf], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                log.close()
                 running[pr.pid] = (pr, e, time.time())
-            time.sleep(0.5)
+            time.sleep(1)
             vm_free = psutil.virtual_memory().available / 2**20
-            usage = {}
-            for pid, (pr, e, t0) in list(running.items()):
-                try:
-                    usage[pid] = psutil.Process(pid).memory_full_info().uss / 2**20
-                except Exception:
-                    usage[pid] = 0
+            usage = {pid: tree_uss(pid) for pid in running}
             peak_total = max(peak_total, rss_mb() + sum(usage.values()))
             kill = {}
             for pid, (pr, e, t0) in running.items():
+                if pr.poll() is not None:
+                    continue
                 if usage.get(pid, 0) > cap_mb:
-                    kill[pid] = f"ram: child used {usage[pid]:.0f} MB > {cap_mb} MB cap"
+                    kill[pid] = f"ram: worker used {usage[pid]:.0f} MB > {cap_mb} MB cap"
                 elif time.time() - t0 > time_limit + 120:
-                    kill[pid] = f"timeout: no finish after {time_limit + 120}s"
+                    kill[pid] = "timeout: no finish after %ds; log: %s" % (time_limit + 120, tail(log_dir + "/" + e["slug"] + ".log"))
             if vm_free < min_free_mb and running and not kill:
                 big = max(running, key=lambda q: usage.get(q, 0))
                 kill[big] = f"ram: system free RAM {vm_free:.0f} MB < {min_free_mb} MB"
             for pid, why in kill.items():
-                pr, e, t0 = running[pid]
+                pr, e, t0 = running.pop(pid)
+                try:
+                    for q in psutil.Process(pid).children(recursive=True):
+                        q.kill()
+                except Exception:
+                    pass
                 pr.kill()
-                pr.join(5)
+                pr.wait(10)
                 if why.startswith("ram") and label == "main":
                     oom.append(e)
-                open(f"{parts_dir}/{e['slug']}.skip", "w").write(why)
+                open(f"{parts_dir}/{e['slug']}.failed", "w").write(why)
                 tmp = f"{parts_dir}/{e['slug']}.jsonl.tmp"
                 if os.path.exists(tmp):
                     os.remove(tmp)
                 report[e["key"]] = {"kept": 0, "error": 1, "error_msg": why}
                 done += 1
                 if verbose:
-                    print(f"!![{done:3d}/{len(todo)}] {e['key'][:58]:58s} killed ({why})", flush=True)
-                del running[pid]
+                    print(f"!![{done:3d}/{len(todo)}] {e['key'][:58]:58s} stopped ({why})", flush=True)
             for pid, (pr, e, t0) in list(running.items()):
-                if pr.is_alive():
+                if pr.poll() is None:
                     continue
-                pr.join()
+                del running[pid]
                 p = f"{parts_dir}/{e['slug']}.jsonl"
                 try:
                     st = json.load(open(p + ".stats.json"))
                 except Exception:
-                    st = {"error": 1, "error_msg": f"child exited with code {pr.exitcode}"}
+                    st = {"error": 1, "error_msg": "worker exited with code %s: %s" % (pr.returncode, tail(log_dir + "/" + e["slug"] + ".log"))}
                 if os.path.exists(p):
                     st["kept"] = _count_lines(p)
                 else:
                     st["error"] = 1
-                    open(p[:-6] + ".skip", "w").write(str(st.get("error_msg", "failed")))
+                    open(p[:-6] + ".failed", "w").write(str(st.get("error_msg", "failed")))
                 report[e["key"]] = st
                 done += 1
                 if verbose:
                     flag = "!!" if st.get("error") else "  "
                     print(f"{flag}[{done:3d}/{len(todo)}] {e['key'][:58]:58s} kept {st.get('kept', 0):4d} in {time.time() - t0:4.0f}s"
                           + (f"  {st.get('error_msg', '')}" if st.get("error") else ""), flush=True)
-                del running[pid]
-            if verbose and running and int(time.time()) % 60 == 0:
+            if verbose and running and time.time() - last_beat > 60:
+                last_beat = time.time()
                 print(f"   ... RAM: notebook {rss_mb():.0f} MB + workers {sum(usage.values()):.0f} MB, system free {vm_free:.0f} MB", flush=True)
         gc.collect()
         return oom, peak_total
