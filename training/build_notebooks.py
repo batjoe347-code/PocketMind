@@ -53,7 +53,7 @@ def nb_cells(kind, track=None):
     1. **Streams every source** in `training/supreme_sources.json` (no full downloads; 2 at a time, each in its own short-lived process so free Colab's RAM stays bounded, at most 600 rows per source). Each source contributes a small sampled slice, converted to chat format. Every finished source is cached on Drive, so a disconnect resumes where it stopped.
     2. **Optimises the textbook:** drops empty, too-short, over-long, repetitive, refusal ("As an AI language model…") and identity-confused rows (ChatGPT/Claude/Qwen/Llama claims); strips reasoning traces (training uses `enable_thinking=False`); **exact de-dup** on prompt+answer and prompt; **near-duplicate removal** with MinHash/LSH on 5-word shingles; caps any one topic (22% in the Supreme Brain) and any one source; shuffles.
     3. **PocketMind rows (~{int(pm_share*100)}%)**: identity, voice and the app's real tools from the Mega Textbook notebook, plus **drills for every source in `assets/knowledge/catalog.json`**: pick the right source fast, tight `knowledge_search` keywords, two lookups in one turn for two-part questions, one tighter retry then stop, cite `[source, date]`, stop once answered, say what couldn't be checked offline, and point to reference-only sources honestly.
-    4. **Trains** a LoRA on Qwen3.5-2B (Unsloth, assistant turns only), **time-boxed to 80 minutes per session**, checkpoints to Drive every 50 steps and **auto-resumes** on the next Run all. It prints how many sessions are left.
+    4. **Trains** a LoRA on Qwen3.5-2B (Unsloth, assistant turns only), **time-boxed to 330 minutes per session**, checkpoints to Drive every 50 steps and **auto-resumes** on the next Run all. It prints how many sessions are left.
     5. **Exports** `MyDrive/PocketMind/{out_name}` (GGUF Q4_K_M + SHA-256) once training finishes. If the runtime dies after training, set `EXPORT_ONLY = True` and Run all.
 
     **Saved to Drive (`MyDrive/PocketMind/`):** `{data_name}` (the textbook), `{slug}_stats.json` (sources used, rows per source/topic, duplicates removed), `{slug}_parts/`, `{slug}_checkpoints/`, `{slug}_lora_adapter/`, `{out_name}`.
@@ -86,7 +86,7 @@ def nb_cells(kind, track=None):
     MAX_PER_SOURCE = 600         # cap on rows sampled from any one source
     SOURCE_SECONDS = 120         # max time spent sampling one source
     RETRY_FAILED = False         # True = retry sources that failed or were stopped last time
-    TRAIN_MINUTES = 80           # time box per Colab session; a checkpoint is saved when it stops
+    TRAIN_MINUTES = 330          # time box per Colab session (checkpoints go to Drive every 50 steps anyway, so a disconnect loses little)
     EPOCHS = 1
     LR = 2e-4
     SAVE_STEPS = 50
@@ -256,7 +256,7 @@ def nb_cells(kind, track=None):
     print(len(ds), "rows fit in", MAX_SEQ, "tokens ->", TOTAL_STEPS, "training steps")
     print(ds[0]["text"][:800])
     ''')
-    md("## 3. Train (checkpoints to Drive every 50 steps, auto-resume, 80-minute time box)")
+    md("## 3. Train (checkpoints to Drive every 50 steps, auto-resume, 330-minute time box)")
     code('''
     from trl import SFTTrainer, SFTConfig
     from transformers import TrainerCallback
